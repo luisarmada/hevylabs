@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exercise illustration comparison</title>
+<link rel="stylesheet" href="../public/style.css">
+<style>
+body{height:auto;overflow:auto;background:var(--canvas);color:var(--ink);padding:16px}
+section{max-width:690px;margin:auto}
+h1{font-size:19px;letter-spacing:-.4px;margin:0 0 3px}
+p{font-size:13px}
+#samples{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+article{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px;text-align:center}
+h2{font-size:15px;margin:0 0 10px;font-weight:600}
+.pair{display:flex;justify-content:space-evenly}
+figure{margin:0}
+.node{position:relative;transform:none;display:block;background:white}
+.image-slot{background:white;display:grid;place-items:center}
+img{width:100%;height:100%;object-fit:contain}
+figcaption{font-size:12px;color:var(--muted);margin-top:7px}
+select{float:right;padding:5px}
+a:focus-visible{outline-offset:3px}
+@media(max-width:560px){#samples{grid-template-columns:1fr}}
+</style>
+<section>
+<select class="surface" aria-label="Theme"><option>Light</option><option>Dark</option></select>
+<h1>Exercise illustrations</h1>
+<p>78 px nodes · Select a drawing to inspect it at full size.</p>
+<div id="samples"></div>
+</section>
+<script src="../public/skills.js"></script>
+<script>
+const samples=['Pull-up','Inverted row','L-sit','Handstand','Push-up','Pistol squat']
+for(const name of samples){
+ const branch=Object.keys(routes).find(b=>routes[b].some(([n])=>n===name))
+ const file='node-art/'+name.toLowerCase().replaceAll(' ','-')+'.svg'
+ const sample=(src,label)=>`<figure><a class="node" href="${src}" target="_blank" rel="noreferrer"><span class="image-slot"><img referrerpolicy="no-referrer" src="${src}" alt="${name} · ${label}"></span></a><figcaption>${label}</figcaption></figure>`
+ document.querySelector('#samples').insertAdjacentHTML('beforeend',`<article style="--color:${branches[branch][2]}"><h2>${name}</h2><div class="pair">${sample(file,'Original SVG')}</div></article>`)
+}
+document.querySelector('select').onchange=e=>document.documentElement.dataset.theme=e.target.value.toLowerCase()
+</script>
+</html>

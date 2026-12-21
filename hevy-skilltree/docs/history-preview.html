@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hevy Skilltree · History preview</title>
+<link rel="stylesheet" href="../public/style.css">
+<style>
+body{overflow:auto;height:auto;min-height:100dvh;background:var(--canvas);color:var(--ink);padding:24px 10px}
+.preview-controls,article{max-width:370px;margin:auto}
+.preview-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin-bottom:14px}
+.preview-controls b{width:100%;color:var(--muted);font-weight:500}
+select{flex:1;min-width:0}
+article{background:var(--panel);border:1px solid var(--line);border-radius:15px;box-shadow:0 4px 22px #1020380b}
+#details{font-size:15px}
+#details .history{border-block:1px solid var(--line);margin:12px 0 0;color:var(--ink)}
+#details .history summary,.session{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0}
+summary::-webkit-details-marker{display:none}
+.history summary::after{content:"";border:solid var(--muted);border-width:0 1.5px 1.5px 0;width:6px;height:6px;transform:rotate(45deg);margin:0 3px 3px}
+.history[open] summary::after{transform:rotate(225deg);margin-top:5px}
+.history summary span{margin-left:auto;color:var(--muted);text-align:right}
+.history strong{font-weight:600;color:var(--ink)}
+.session{padding:5px 0;font-variant-numeric:tabular-nums}
+.session time{color:var(--muted)}
+.session:last-child{padding-bottom:12px}
+#details .empty{margin:12px 0;padding:9px 0;border-block:1px solid var(--line)}
+#toggle,[data-parent]{pointer-events:none;opacity:1}
+#details [data-parent]{grid-template-columns:1fr auto}
+</style>
+<div class="preview-controls">
+<b>History preview · Fictional data</b>
+<select class="surface" aria-label="Example"></select>
+<label><input type="checkbox"> Dark mode</label>
+</div>
+<article id="details"></article>
+<script src="../public/skills.js"></script>
+<script>
+const samples=[
+ ['Muscle-up','Reps','reps',[[4,3,2],[5,3,3],[3,2,2]]],
+ ['Dead hang','Timed hold','s',[[45,40,35],[40,35,30],[32,30,30]]],
+ ['Weighted pistol squat','Added weight','reps',[[6,5,4],[5,5,4],[4,4,3]],'+5 kg'],
+ ['Assisted chin-up','Assisted','reps',[[8,7,6],[9,8,7],[6,5,5]],'15 kg assist'],
+ ['Handstand','No recent sets',null,'No sets logged in the past 90 days.'],
+ ['Manna','Unmatched',null,'No linked Hevy exercise.'],
+ ['Pull-up','Disconnected',null,'']
+]
+const picker=document.querySelector('select')
+samples.forEach(([name,label],i)=>picker.add(new Option(label+' · '+name,i)))
+document.querySelector('input').onchange=e=>document.documentElement.dataset.theme=e.target.checked?'dark':'light'
+function historyPanel(unit,sets,load){
+ if(!unit) return sets?'<p class="empty">'+sets+'</p>':''
+ const best=Math.max(...sets.flat())
+ const dates=['18 Dec','12 Dec','6 Dec']
+ return `<details class="history">
+ <summary><strong>History</strong><span>Last 18 Dec · Best <strong>${best} ${unit}</strong> in 90d${load?'<br>'+load:''}</span></summary>
+ <p>Last 3 sessions</p>
+ ${sets.map((values,i)=>`<div class="session"><time>${dates[i]}</time><span>${values.join(' / ')} ${unit}</span></div>`).join('')}
+ </details>`
+}
+function render(){
+ const [name,,unit,sets,load]=samples[picker.value]
+ const branch=Object.keys(routes).find(b=>routes[b].some(([n])=>n===name))
+ const [,level,desc]=routes[branch].find(([n])=>n===name)
+ const targets=prerequisites[name]
+ const panel=document.querySelector('article')
+ panel.style.setProperty('--color',branches[branch][2])
+ panel.innerHTML=`<small>${branch} · ${unit || name==='Handstand'?'Achieved':'Available'}${landmarkSkills.has(name)?'<span class="landmark-tag">★ Milestone</span>':''}</small>
+ <h2>${name}</h2><div class="grade"><span class="meter"><i style="width:${level*25}%"></i></span>${levels[level-1]}</div>
+ <p>${desc}</p>
+ ${historyPanel(unit,sets,load)}
+ <h3>Suggested prerequisites</h3>
+ ${typeof targets==='string'?'<p>'+targets+'</p>':Object.entries(targets).map(([n,t])=>`<button disabled data-parent>${n}<strong>${t}</strong></button>`).join('')}
+ ${variations[name]?`<details><summary>Related variations</summary><p>${variations[name].join(' · ')}</p></details>`:''}
+ <button disabled id="toggle">${unit || name==='Handstand'?'Undo achievement':'Mark as achieved'}</button>`
+}
+picker.onchange=render
+render()
+</script>
+</html>

@@ -1,0 +1,62 @@
+# Hevy Skilltree
+
+A calisthenics skill tree, progression chart and routine builder with optional Hevy integration.
+
+## Run locally
+
+Use Node.js 22.13 or newer. Run these commands from the `hevylabs` repository root. No package installation is required.
+
+```powershell
+Set-Location .\hevy-skilltree
+node server.cjs
+```
+
+Open [localhost:3000](http://localhost:3000). To connect your account, follow the [OAuth setup guide](docs/hevy-login.md). The server reads `.env` from this project directory.
+
+For offline use, open [public/index.html](public/index.html) directly. For a static deployment, publish only `public/`. Hevy sign-in requires the server.
+
+## Explore
+
+Use **Full** or **Simple** above the zoom controls to switch between 122 and 60 exercises. Choose a category to see its tree from top to bottom. Search within the current tree or chart. Select an exercise to review prerequisites and track achievements. Both views share your progress.
+
+## Development
+
+Run `node --test` from `hevy-skilltree/` for the full test suite. Tests use simulated Hevy responses.
+
+- [MVP and scope](docs/MVP.md)
+- [Architecture and implementation order](docs/development.md)
+- [Testing and release checklist](docs/testing.md)
+
+### Routine builder
+
+Choose **Routine builder** from Views for a local adaptation of the [r/bodyweightfitness Recommended Routine](https://www.reddit.com/r/bodyweightfitness/wiki/kb/recommended_routine/). Alternate the exercises in each block for three rounds before moving on. Schedule a rest day between sessions. Expand **Warm-up** to see preparation based on the selected exercises.
+
+On first opening the builder, each slot starts with the hardest matching achievement or its starter variation. The workout stays fixed across reloads and progress updates. Change one exercise using its row or select **Rebuild** to review changes. A higher achieved match takes priority over advancing the current exercise by one step. Custom rows require an explicit opt-in. Only selected changes are applied.
+
+The **?** guide covers schedule, rest and progression targets. Checkboxes share tree achievements where available. Builder-only variations save locally and are included in Reset data. Ticking a movement does not establish readiness for three full sets. Plans, custom picks and manual ticks stay in this browser across logins. Rebuilding stays local. When linked, open **Save to Hevy** to include optional warm-ups, review verified substitutes for the Hevy copy, and confirm custom exercises. Created exercises remain in Hevy if saving fails. Pairs and the core triplet use supersets, 90s and 60s rests, rep ranges and 10s starting holds. Use **Save to Hevy** again after rebuilding to replace the saved exercises and notes. The title and folder stay intact. After the ID expires, check any same-title routine before approving replacement.
+
+### Custom exercises
+
+When signed in, open a skill without a verified history match and select **+ Create in Hevy**. Review the tracking type and primary muscle, then select **Create** to save the exercise under the skill name. This requires `modify-exercise`. No workout is created.
+
+If a single custom exercise already has the same name and tracking type, select **Link** to use it for history and comparisons. Conflicting names block creation. Skilltree saves each confirmed link on the local server in the Git-ignored `.skilltree-links/` directory. Links survive sign-out and server restarts for seven days after the last link change. On sign-in, Skilltree checks the saved template ID and tracking type against your Hevy catalogue before restoring history and comparisons. Links made before this feature need to be confirmed once more.
+
+### Milestones and auto-marking
+
+In each exercise popup, **Milestone** toggles its star and **Achieved** toggles its completion. Both controls are independent. The supplied stars are editable defaults.
+
+While signed in, **Auto-mark achieved** defaults to on and uses your best verified working set for each exercise. The top-left menu remembers an explicit opt-out for your account. Set reps and seconds separately for each difficulty. Changes apply when you leave the field. The tree checks once per local calendar day when visible. Select **Recheck now** for an extra check. Changing a threshold may also require fresh results. Hevy results can be cached for a minute. No workouts are changed.
+
+**Auto-mark easier exercises** defaults on both offline and with Hevy. This browser remembers the offline switch and exclusions separately from each account. It marks earlier skills along each achieved exercise’s paths, including both paths into Muscle-up. Manual and verified achievements both count. The popup labels these earlier marks **Inferred**. Switching it off removes inferred marks immediately.
+
+An **Auto** label identifies an automatic achievement. Uncheck it in the popup or chart to exclude that exercise from future checks. Use **Clear manual exclusions** to reconsider excluded skills. Disabling automatic checks or signing out removes automatic marks from view and keeps manual marks. Settings and exclusions are saved per Hevy username in this browser. Manual progress and stars stay local to the browser.
+
+### Local data
+
+Manual achievements, milestone stars, theme and auto-mark preferences use browser localStorage. The HTTP-only cookie identifies your session. The last successful check time and qualifying skill names are cached in server memory for up to 24 hours per account to avoid repeating the scan on same-day reloads and sign-ins. Raw workouts and sets are not saved locally.
+
+**Reset data** appears when signed out or when auto-marking is off. After confirmation it clears this browser’s manual achievements, restores default stars and clears exclusions for the currently signed-in account, if any. It preserves your theme, thresholds, auto-mark preference, sign-in and Hevy records.
+
+### Privacy
+
+Read the [local privacy notice](public/privacy.html) and [operator checklist](docs/compliance.md). Sign out ends one session. **Manage data → Disconnect & delete** clears connected records and sessions on this server. Remove the grant separately in Hevy under **Settings → Apps and AI plugins**.

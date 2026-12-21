@@ -1,0 +1,26 @@
+:is(#connect-hevy,#hevy-action) svg,.account-dialog svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.account-links{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
+.account-links :is(button,a){padding:5px 2px;color:var(--blue);font-size:12px;text-decoration:none}
+.account-links :is(button,a):hover{text-decoration:underline}
+.account-dialog{padding:18px 20px;max-height:90dvh;overflow:auto;font-size:13px;line-height:1.45;border:1px solid var(--line)}
+.account-dialog h2{display:flex;align-items:center;gap:9px;margin:0;font-size:18px;font-weight:600}
+.account-dialog h2 svg{color:var(--blue);width:21px;height:21px}
+.account-dialog p{margin:10px 0;color:var(--muted)}
+.account-dialog p:empty{display:none}
+.account-dialog dl{margin:12px 0;padding:11px 0;border-block:1px solid var(--line)}
+.account-dialog dt{font-weight:600}
+.account-dialog dd{margin:2px 0 0;color:var(--muted)}
+.account-dialog dd+dt{margin-top:9px}
+.account-dialog a,.privacy a{color:var(--blue)}
+.account-dialog form{margin-top:15px;display:flex;justify-content:flex-end;gap:8px}
+.account-dialog button{padding:9px 12px;border-radius:7px;background:var(--band);font-weight:600}
+.account-dialog button:hover{color:var(--ink);filter:brightness(.94)}
+.account-dialog .primary{background:#255fc2;color:white}
+.account-dialog .danger{background:#ae303e;color:white}
+.account-dialog button:disabled{opacity:.6}
+body.privacy{overflow:auto;line-height:1.6}
+.privacy main{max-width:670px;margin:auto;padding:28px 20px 52px}
+.privacy h1{font-size:24px}
+.privacy h2{font-size:17px;margin:22px 0 4px}
+.privacy p{margin:6px 0;color:var(--muted)}
+@media(max-width:370px){.account-dialog{font-size:12px;padding:14px}.account-dialog button{padding:9px}}

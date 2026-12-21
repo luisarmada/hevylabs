@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hevy Skilltree</title>
+<!-- 32px export of skilltree.svg for browser tabs -->
+<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAD6UlEQVR4AbRWW0gUYRQ+M203SCy1xMuDhWs99JRRFFREhUIWRUS9pKXUZpRg0GMlJtWTQlYqkZJJ14eiC1iQ0gWlB4OovCNeCc3bal7Ky/R/M/v/M7uO46zasmf+83/nnO/7dmdndmTyeUUnN2xxptTmx6TU1bF1zJlSp8wtasc8XPng9pEjLwNOJixJkxVEkkshimGrg+b8khweLhe4oWGkFAacyfWlxITpv78kl6alCakGVFeSEqdB3sdlS2WKDFnoDdrYYQazpq1MS9VkRVk7L5KL5V5vENw6E05fcqOp7PpqdU0/GOLVY7ZBj3EGHOCa2iu5oC1L0kSSbxHOC9MjaM+GZaIELHVvEF1JDBWYb5J5LJTQg15eAwe4jBivQVuWSNrJAb6ejA+iqNBFfEvVrX9EfmR7IK2PWiL2PAF2dEcg33rNgAucouhJoC0rpKzx7MWyee1SkZ/IbqcDmS1U/K5fYLHRep2DRgy9mMEsrxs5OQZtmUiah0uNZvmSHMzA1NnPdSMCLDofSVXsh5i4a7nAqhr1OgeNGHoxg1leN3JyDKupgTulvdTc+Rd1NQLYpagm7PDovZu+N4+yzPsN7PEHtwCNM+ACpygaElMDv0cmKTmngz79GBatk5NEea976dL9ToH5JheLO9Ue9PIaOMAFTo4ZV1MDaGjvHqOMEl2sum2Ucp51o2QZ6Klp06+ay4wDXNMNTWsAA+4h9rGRsAgOsP9bXRm4gE1ob/fQhJZMc7Q2MDxB3H1YkIOyT4XRuf3BlpGbGk6rlmtmce4HhvUPYebB0gAGcN6xIhI2BViKw1xcrH73vP2qF2OWMaOBpx/dXjchSzZDsehtHz2vHDAg5umMBjCW9bCLDl9tJay5L3oIUVmjXyEV1cMqBjzzQRcdymqla09+YXTGsGUALF+bRtVvAiIIiAJHVDAzwBAlZf30zeQ+gT6zsG3AbHg+sFkZiI8NoKTd+q35OMuBzcaQ3wYgdCM1jEICtUsNosiBoYa9P+G3gbP7ggQ/bq+D7LbNAWONYzOtfhkIXeGgmMjFKmdHzxjFpjXSRhbIAaKGHuR2gxlQxu02z3+fMi6zx6Imu8SdfeNU36790UQEL1QfVvHAihwcqKEHuZ2ANh7Jyu00856bL/XbK4QRZjWOWa3skaxcVpQF96yafGulVYOUlvdTfBOo45MDQw17uwFtubHQWUmkFNgdQh+EEjJaaNuFJjWQA0PNfigF0GY/QqKGu+tOkyK9sT+sdeJ8I7SdH0empWqyEdUAW6mhMCbe328Cc/6HUqBpaZPCALZwpSjyVhiRiOrZOudLFBwergJwQwNaPP4BAAD///plfIoAAAAGSURBVAMAXN26oHoUmM0AAAAASUVORK5CYII=">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="routine.css">
+<link rel="stylesheet" href="routine-save.css">
+<link rel="stylesheet" href="account.css">
+<script defer src="skills.js"></script>
+<script defer src="history.js"></script><script defer src="motion.js"></script><script defer src="routine.js"></script><script defer src="app.js"></script>
+<script defer src="routine-save.js"></script>
+<script defer src="auth.js"></script>
+</head>
+<body>
+
+<main id="map" tabindex="0" aria-label="Hevy Skilltree. Drag or use arrow keys to pan. Pinch or scroll to zoom.">
+<div id="world">
+<svg id="edges" aria-hidden="true"></svg>
+<div id="hub"><strong id="count"></strong>Achieved</div>
+<div id="nodes"></div>
+</div>
+</main>
+<section id="chart" hidden aria-label="Progression chart">
+  <div class="chart-summary"><strong id="chart-total"></strong><span>Tick a skill to record it. Select its name for details.</span></div>
+  <div id="columns" tabindex="0" aria-label="Exercise categories"></div>
+</section>
+<section id="builder" hidden aria-labelledby="routine-title">
+  <div class="routine-sheet">
+    <div class="routine-title">
+      <div><h1 id="routine-title">Recommended Routine <button id="routine-help" type="button" aria-label="How to train and progress" popovertarget="routine-guide">?</button></h1>
+      <div>Full body · 3 days a week · 45–70 min</div></div>
+      <div class="routine-actions">
+        <button id="rebuild" type="button" aria-haspopup="dialog">Rebuild</button>
+        <button id="hevy-save" type="button" aria-haspopup="dialog" hidden>Save to Hevy</button>
+      </div>
+    </div>
+    <details class="routine-warmup surface">
+      <summary>Warm-up <span>5–10 min</span></summary>
+      <div id="routine-prep"></div>
+    </details>
+    <div class="routine-work surface" id="routine-work"></div>
+    <div class="routine-note" id="routine-note" role="status"></div>
+    <dialog id="save-review" aria-labelledby="save-title" class="account-dialog">
+      <h2 id="save-title">Save to Hevy</h2>
+      <p id="save-status" role="status"></p>
+      <form id="save-form">
+        <div id="save-preview" hidden>
+          <strong id="save-name"></strong>
+          <p id="save-action"></p>
+          <details><summary>Routine description</summary><p id="save-notes"></p></details>
+          <label class="save-check"><input type="checkbox" id="include-warmup">Include warm-up exercises</label>
+          <div id="save-rows"></div>
+          <p id="save-hint"></p>
+          <label class="save-check" hidden id="exercise-consent"><input type="checkbox" id="allow-exercises"><span></span></label>
+          <label class="save-check" hidden id="replace-consent"><input type="checkbox" id="allow-replace">Replace the existing routine with this title</label>
+        </div>
+        <div class="save-actions">
+          <button type="button" id="save-cancel">Cancel</button>
+          <button type="submit" id="save-submit" class="primary" hidden>Save to Hevy</button>
+        </div>
+      </form>
+    </dialog>
+    <aside id="routine-guide" class="surface" popover aria-label="How to train and progress">
+      <button type="button" aria-label="Close guide" popovertarget="routine-guide" popovertargetaction="hide">×</button>
+      <strong>How to train</strong>
+      <p>Adapted from the <a href="https://www.reddit.com/r/bodyweightfitness/wiki/kb/recommended_routine/" target="_blank" rel="noopener noreferrer">r/bodyweightfitness wiki</a>.</p>
+      <p>Train 3 days a week with a rest day between sessions. Warm up, then alternate each pair for 3 rounds. Rest 90s after each set. Finish with 3 rounds of core, resting 60s between sets.</p>
+      <strong>When to progress</strong>
+      <p>Start with 3 × 5 reps, 3 × 8 for core or 3 × 10s for holds. Add a rep or a few seconds per set as you improve. Leave one good rep in reserve.</p>
+      <p>When all 3 sets reach 8 clean reps, 12 for core or 30s for holds, try a harder variation at the bottom of its range.</p>
+      <strong>In Skilltree</strong>
+      <p>Tick skills to share progress with the tree. Exercises outside the tree are tracked here only. Select Rebuild to review and accept changes.</p>
+    </aside>
+    <dialog id="routine-review" class="account-dialog" aria-labelledby="review-heading">
+      <h2 id="review-heading">Rebuild routine</h2>
+      <p id="review-note"></p>
+      <div id="review-list"></div>
+      <form method="dialog">
+        <button value="cancel">Cancel</button>
+        <button class="primary" id="apply-routine" value="apply">Apply changes</button>
+      </form>
+    </dialog>
+  </div>
+</section>
+<header>
+  <button class="surface" id="menu" popovertarget="settings" aria-label="Hevy Skilltree menu"><img src="skilltree.svg" width="22" height="22" alt="">Hevy Skilltree</button>
+  <button class="surface" id="connect-hevy" aria-label="Link Hevy" form="hevy-form" type="submit" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6M10 6l2-2a5.66 5.66 0 0 1 8 8l-2 2M14 18l-2 2a5.66 5.66 0 0 1-8-8l2-2"/></svg>Link Hevy</button>
+  <div id="settings" class="surface" popover>
+    <div id="hevy-account">
+      <div id="hevy-status" hidden></div>
+      <form id="hevy-form" method="post" action="/auth/login">
+        <button id="hevy-action" aria-label="Link Hevy" disabled>Link Hevy</button>
+      </form>
+      <p id="storage-note" hidden>Achievements saved locally</p>
+      <p id="storage-warning" role="status"></p>
+      <p id="hevy-message" role="status"></p>
+    </div>
+    <label class="theme-switch">Dark mode<input id="dark-mode" type="checkbox" role="switch" autocomplete="off"></label>
+    <section id="auto-settings">
+      <div id="hevy-auto" hidden><label class="auto-label">Auto-mark achieved<input type="checkbox" role="switch" id="auto-enable" disabled autocomplete="off"></label></div>
+      <div id="auto-options" hidden>
+        <label class="auto-label" title="Mark earlier exercises on the same path when you achieve a skill">Auto-mark easier exercises<input type="checkbox" role="switch" id="auto-easier" autocomplete="off"></label>
+        <div id="hevy-checks" hidden>
+          <details id="auto-thresholds">
+            <summary>Difficulty thresholds</summary>
+            <p>Best verified Hevy set, all time. Checks once a day.</p>
+            <div id="auto-grid"></div>
+          </details>
+          <button type="button" id="auto-refresh"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg><span id="recheck-label">Recheck now</span></button>
+        </div>
+        <button type="button" id="restore-auto" hidden>Clear manual exclusions</button>
+      </div>
+      <p id="auto-status" role="status"></p>
+    </section>
+    <button id="reset-progress" type="button" hidden>Reset data</button>
+    <div id="reset-confirm" hidden>
+      <strong>Reset local progress?</strong>
+      <p id="reset-scope"></p>
+      <button type="button" id="reset-cancel">Cancel</button>
+      <button type="button" id="reset-apply">Reset data</button>
+    </div>
+    <p id="reset-message" role="status"></p>
+    <div class="account-links"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
+      <button id="manage" type="button" hidden>Manage data</button>
+    </div>
+  </div>
+  <div class="surface toolbar">
+    <button id="view" popovertarget="view-menu" aria-controls="view-menu" title="View mode"></button>
+    <div id="view-menu" class="surface" popover role="group" aria-label="View mode"></div>
+    <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>
+    <input id="find" list="choices" type="search" placeholder="Find exercise" aria-label="Find exercise">
+    <datalist id="choices"></datalist>
+  </label>
+  </div>
+</header>
+<nav aria-label="Map controls">
+<div id="legend" class="surface" hidden></div>
+<div id="tree-detail" class="surface tools" role="group" aria-label="Skill tree detail">
+  <button type="button" value="full" aria-pressed="true">Full</button>
+  <button type="button" value="simple" aria-pressed="false">Simple</button>
+</div>
+<div class="surface tools">
+<button id="layers" aria-controls="legend" aria-expanded="false" title="Pathway legend" aria-label="Pathway legend"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></button>
+<button id="zoom" popovertarget="zoom-menu" aria-label="Zoom options"></button>
+</div>
+<div class="surface" id="zoom-menu" popover>
+  <button id="plus">Zoom in <kbd>+</kbd></button>
+  <button id="minus">Zoom out <kbd>−</kbd></button>
+  <button id="fit">Zoom to fit <kbd>Shift 1</kbd></button>
+  <button id="restore">Reset view <kbd>Home</kbd></button>
+</div>
+</nav>
+<dialog id="popup" aria-labelledby="title"><button id="close" aria-label="Close">×</button><div id="details"></div></dialog>
+<dialog id="link-dialog" class="account-dialog" aria-labelledby="link-title">
+  <h2 id="link-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6M10 6l2-2a5.66 5.66 0 0 1 8 8l-2 2M14 18l-2 2a5.66 5.66 0 0 1-8-8l2-2"/></svg>Link Hevy</h2>
+  <p>Hevy Skilltree is an independent companion. Hevy does not operate or endorse it.</p>
+  <dl>
+    <dt>Read workouts</dt>
+    <dd>Compare all-time bests with prerequisites and suggest exercises. Daily auto-marking starts by default.</dd>
+    <dt>Manage routines and folders</dt>
+    <dd>Find, create or replace the Recommended Routine when you confirm. Skilltree doesn’t edit folders.</dd>
+    <dt>Manage exercises</dt>
+    <dd>Load exercise images and create custom exercises only when you confirm. This permission includes pinned notes, which Skilltree never uses.</dd>
+  </dl>
+  <p>Hevy sends your account and training data to Skilltree on this device. Images load from Hevy’s image hosts.</p>
+  <p>Ages 16+ · <a href="privacy.html" target="_blank" rel="noopener">Privacy &amp; disconnection ↗</a></p>
+  <p>Continue if you agree to these uses. Decline in Hevy if you see extra permissions.</p>
+  <p id="link-error" role="status"></p>
+  <form method="post" action="/auth/login" id="authorize">
+    <button type="button" data-dismiss>Cancel</button>
+    <button class="primary" type="submit" name="notice" value="1">Continue to Hevy</button>
+  </form>
+</dialog>
+<dialog id="data-dialog" class="account-dialog" aria-labelledby="data-title">
+  <h2 id="data-title">Disconnect &amp; delete data?</h2>
+  <p>This ends all Skilltree sessions for this Hevy account on this server and deletes linked exercise and routine IDs, automatic results and this browser’s auto-mark preferences.</p>
+  <p>Your manual progress, routine choices and items in Hevy stay intact.</p>
+  <p>Also revoke access in Hevy under <strong>Settings → Apps and AI plugins</strong>.</p>
+  <p id="delete-error" role="alert"></p>
+  <form id="disconnect" method="post" action="/auth/disconnect">
+    <button type="button" data-dismiss>Cancel</button>
+    <button class="danger" type="submit">Disconnect &amp; delete</button>
+  </form>
+</dialog>
+</body></html>
