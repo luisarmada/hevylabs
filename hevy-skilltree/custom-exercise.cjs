@@ -1,13 +1,5 @@
-const {routes}=require('./public/skills.js')
+const {routes,timedSkills}=require('./public/skills.js')
 const {historyTemplates}=require('./history.cjs')
-const holds=new Set([
-  'Tuck front lever','Advanced tuck lever','Straddle front lever','German hang','Tuck back lever',
-  'Straddle back lever','Back lever','Tuck hold','Hollow hold','Tuck L-sit','V-sit','Tuck flag',
-  'Straddle flag','Human flag','Arch body hold','Dragon press','Manna','One-arm plank','High plank',
-  'Pike hold','Support hold','Wall handstand','Ring support hold','Wall headstand','One-arm handstand',
-  'Ring shoulder stand','Ring handstand','Frog stand','Crow pose','Tuck planche','Planche','Elbow lever',
-  'Straddle planche','Ring planche','Maltese','Table bridge','Bridge','One-leg bridge'
-])
 const muscles={'Vertical pull':'lats','Horizontal pull':'upper_back','Vertical push':'shoulders',
   'Horizontal push':'chest',Core:'abdominals',Legs:'quadriceps'}
 const templates=new Map()
@@ -24,25 +16,9 @@ for(const [branch,list] of Object.entries(routes)){
     const rings=/^Ring|ring push-up|^Bulgarian dip$|^Maltese$/.test(title)
     templates.set(title,{title,muscle_group:muscle,other_muscles:[],
       equipment_category:rings?'suspension':/ab wheel/.test(title)?'other':'none',
-      exercise_type:holds.has(title)?'duration':title==='Assisted chin-up'?'bodyweight_assisted_reps':'bodyweight_reps'})
+      exercise_type:timedSkills.has(title)?'duration':title==='Assisted chin-up'?'bodyweight_assisted_reps':'bodyweight_reps'})
   }
 }
-// The builder also offers movements that do not have tree nodes.
-const {plan}=require('./public/routine.js')
-function addVariation(title,muscle_group,exercise_type='bodyweight_reps',equipment_category='none'){
-  if(!templates.has(title) && !historyTemplates.has(title)){
-    templates.set(title,{title,muscle_group,exercise_type,equipment_category,other_muscles:[]})
-  }
-}
-for(const block of plan(new Set())) for(const row of block.rows) for(const name of row.options){
-  const muscle=({'Dip':'triceps','Hinge':'hamstrings','Extension':'lower_back'})[row.label] || muscles[row.path]
-  const equipment=name.startsWith('Banded')?'resistance_band':name.startsWith('Ring ')?'suspension':'none'
-  addVariation(name,muscle,name.endsWith(' plank')?'duration':'bodyweight_reps',equipment)
-}
-addVariation('Shoulder band warm-up','shoulders','reps_only','resistance_band')
-addVariation('Squat sky reaches','quadriceps')
-addVariation('Wrist prep','forearms','reps_only')
-addVariation('Dead bugs','abdominals','duration')
 const validId=id=>typeof id==='string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id) || Number.isSafeInteger(id) && id>0
 
 // Recheck the whole catalogue before writing, even if thumbnails are cached.

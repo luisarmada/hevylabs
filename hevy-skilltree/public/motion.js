@@ -56,7 +56,8 @@ function frameSkill(animate=true){
 }
 function presentSkill(branch,i,refresh){
   const opening=!popup.open
-  if(!isChart()){
+  const onMap=!isChart() && !building()
+  if(onMap){
     finishArrival()
     if(opening){
       stopFlight()
@@ -90,9 +91,9 @@ function presentSkill(branch,i,refresh){
     popup.scrollTop=0
     if(!reducedMotion.matches){
       popup.getAnimations().forEach(a=>a.cancel())
-      const from=isChart()?'scale(.97)':innerWidth<730?'translateY(18px)':'translateX(-16px) scale(.97)'
+      const from=!onMap?'scale(.97)':innerWidth<730?'translateY(18px)':'translateX(-16px) scale(.97)'
       popup.animate([{opacity:0,transform:from},{opacity:1,transform:'none'}],
-        {duration:175,delay:opening&&!isChart()?105:0,easing,fill:'backwards'})
+        {duration:175,delay:opening&&onMap?105:0,easing,fill:'backwards'})
     }
   }
 }
@@ -104,6 +105,10 @@ function leaveSkill(){
   selected?.classList.remove('selected')
   map.querySelector('.preview')?.remove()
   selected=null
+  if(origin.slot){
+    el('routine-work').querySelector('[data-slot="'+origin.slot+'"]')?.focus({preventScroll:true})
+    return
+  }
   const source=(isChart()?columns:map).querySelector(`[data-branch="${origin.branch}"][data-index="${origin.index}"]`)
   source?.focus({preventScroll:true})
   if(returnView){

@@ -26,7 +26,7 @@
 </div>
 </main>
 <section id="chart" hidden aria-label="Progression chart">
-  <div class="chart-summary"><strong id="chart-total"></strong><span>Tick a skill to record it. Select its name for details.</span></div>
+  <div class="chart-summary"><strong id="chart-total"></strong></div>
   <div id="columns" tabindex="0" aria-label="Exercise categories"></div>
 </section>
 <section id="builder" hidden aria-labelledby="routine-title">
@@ -52,10 +52,17 @@
         <div id="save-preview" hidden>
           <strong id="save-name"></strong>
           <p id="save-action"></p>
-          <details><summary>Routine description</summary><p id="save-notes"></p></details>
-          <label class="save-check"><input type="checkbox" id="include-warmup">Include warm-up exercises</label>
+          <details>
+            <summary>Routine description</summary>
+            <p id="save-notes"></p>
+            <p id="save-hint"></p>
+          </details>
+          <details class="save-warmup">
+            <summary>Warm Up · 5 min</summary>
+            <p id="warmup-note"></p>
+          </details>
           <div id="save-rows"></div>
-          <p id="save-hint"></p>
+          <p id="save-conflict" hidden>Resolve name conflicts by choosing a substitute or changing the workout.</p>
           <label class="save-check" hidden id="exercise-consent"><input type="checkbox" id="allow-exercises"><span></span></label>
           <label class="save-check" hidden id="replace-consent"><input type="checkbox" id="allow-replace">Replace the existing routine with this title</label>
         </div>
@@ -74,7 +81,7 @@
       <p>Start with 3 × 5 reps, 3 × 8 for core or 3 × 10s for holds. Add a rep or a few seconds per set as you improve. Leave one good rep in reserve.</p>
       <p>When all 3 sets reach 8 clean reps, 12 for core or 30s for holds, try a harder variation at the bottom of its range.</p>
       <strong>In Skilltree</strong>
-      <p>Tick skills to share progress with the tree. Exercises outside the tree are tracked here only. Select Rebuild to review and accept changes.</p>
+      <p>Open an exercise to mark it achieved or preview a substitute at the same level or higher. Confirm the replacement to change your routine. Rebuild lets you pick a next step when a path forks. To start another path at any level, open a skill in the tree and select Use in routine.</p>
     </aside>
     <dialog id="routine-review" class="account-dialog" aria-labelledby="review-heading">
       <h2 id="review-heading">Rebuild routine</h2>
@@ -165,7 +172,7 @@
     <dt>Manage routines and folders</dt>
     <dd>Find, create or replace the Recommended Routine when you confirm. Skilltree doesn’t edit folders.</dd>
     <dt>Manage exercises</dt>
-    <dd>Load exercise images and create custom exercises only when you confirm. This permission includes pinned notes, which Skilltree never uses.</dd>
+    <dd>Load exercise images and create custom exercises only when you confirm. Skilltree adds the warm-up drills as a note inside the saved routine.</dd>
   </dl>
   <p>Hevy sends your account and training data to Skilltree on this device. Images load from Hevy’s image hosts.</p>
   <p>Ages 16+ · <a href="privacy.html" target="_blank" rel="noopener">Privacy &amp; disconnection ↗</a></p>
@@ -178,7 +185,7 @@
 </dialog>
 <dialog id="data-dialog" class="account-dialog" aria-labelledby="data-title">
   <h2 id="data-title">Disconnect &amp; delete data?</h2>
-  <p>This ends all Skilltree sessions for this Hevy account on this server and deletes linked exercise and routine IDs, automatic results and this browser’s auto-mark preferences.</p>
+  <p>This ends all Skilltree sessions for this Hevy account on this server and deletes linked exercise and routine IDs, saved substitutions, automatic results and this browser’s auto-mark preferences.</p>
   <p>Your manual progress, routine choices and items in Hevy stay intact.</p>
   <p>Also revoke access in Hevy under <strong>Settings → Apps and AI plugins</strong>.</p>
   <p id="delete-error" role="alert"></p>

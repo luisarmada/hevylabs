@@ -8,6 +8,8 @@ body:has(#builder:not([hidden])) .toolbar{width:max-content}
 .routine-title h1{font-size:21px;letter-spacing:-.5px;color:var(--ink);margin:0 0 2px}
 #rebuild{background:var(--active);color:var(--blue);border-radius:6px;white-space:nowrap;font-weight:600}
 #rebuild:hover{box-shadow:inset 0 0 0 1px var(--blue)}
+#builder:has(.routine-entry.done) #rebuild{background:var(--green);color:var(--panel)}
+#builder:has(.routine-entry.done) #rebuild:hover{box-shadow:none;filter:brightness(1.1)}
 .routine-warmup{margin-bottom:10px}
 .routine-warmup summary{cursor:pointer;font-weight:600;padding:10px 15px;list-style:none}
 .routine-warmup summary::-webkit-details-marker{display:none}
@@ -20,17 +22,31 @@ body:has(#builder:not([hidden])) .toolbar{width:max-content}
 .routine-block h2{background:var(--band);padding:6px 15px;font-size:13px;margin:0;border-bottom:1px solid var(--line)}
 .routine-block+.routine-block{border-top:1px solid var(--line)}
 .routine-block h2 span,.routine-warmup summary span{color:var(--muted);font-weight:400;font-size:12px}
-.routine-row{position:relative;display:grid;align-items:center;grid-template-columns:34px minmax(0,1fr) 84px 14px;gap:12px;padding:6px 14px;min-height:50px}
+.routine-row{width:100%;text-align:left;color:var(--ink);font-weight:400;position:relative;display:grid;align-items:center;grid-template-columns:34px minmax(0,1fr) 84px 14px;gap:12px;padding:6px 14px;min-height:50px}
 .routine-entry+.routine-entry{border-top:1px solid var(--line)}
 .routine-row:hover,.routine-warmup summary:hover{background:var(--hover)}
-.routine-row:focus-within{box-shadow:inset 0 0 0 2px var(--blue)}
+.routine-row:focus-visible{box-shadow:inset 0 0 0 2px var(--blue)}
 .routine-row .image-slot{position:relative;inset:auto;width:34px;height:34px;border:2px solid var(--path)}
-.routine-identity{display:grid;line-height:1.35}
-.routine-identity small{color:var(--muted);font-size:11px}
+.routine-identity{display:grid;line-height:1.35;text-align:left}
+.routine-row:after{transform:rotate(-45deg)}
+.routine-row:hover{color:var(--ink)}
+.routine-entry.done .routine-row:hover{background:var(--success)}
+#routine-substitute{display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--muted);font-size:13px}
+#routine-substitute button,#substitute-skill{border-radius:6px;padding:8px 10px;font-size:13px;font-weight:600;color:var(--blue);background:var(--active)}
+#substitute-skill{width:100%;min-width:0}
+#substitute-skill option,#substitute-skill optgroup{background:var(--panel);color:var(--ink)}
+#routine-substitute button:first-child{flex:none}
+#routine-substitute #apply-substitute{flex:1;color:white;background:#255fc2}
+#routine-substitute :is(button,select):hover{filter:brightness(1.08)}
+#train-skill{color:var(--blue);font-size:13px;font-weight:600;padding:7px 0 0}
+#train-skill:hover{text-decoration:underline}
+#review-list>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,48%);gap:6px;align-items:center;border-top:1px solid var(--line)}
+#review-list>div label{border:0}
+#review-list select{max-width:100%;min-width:0;background:var(--band);color:var(--ink);border:1px solid var(--line);padding:6px;border-radius:5px;font:inherit}
+.routine-identity small{display:block;color:var(--muted);font-size:11px}
 .routine-identity strong{font-size:14px;font-weight:600}
 
 .routine-target{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.routine-row select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;background:var(--panel);color:var(--ink)}
 .routine-note,.routine-sheet a{font-size:12px}
 .routine-note{margin:10px 0 3px}
 .routine-sheet a{color:var(--blue);text-decoration:none}
@@ -58,21 +74,16 @@ body:has(#builder:not([hidden])) .toolbar{width:max-content}
 #routine-guide button{float:right;color:var(--muted);font:20px/1 sans-serif;padding:2px 5px}
 #routine-guide p{color:var(--muted);margin:4px 0 11px}
 #routine-guide p:last-child{margin-bottom:0}
-.routine-entry{display:grid;grid-template-columns:minmax(0,1fr) 45px;align-items:stretch}
 .routine-entry.done{background:var(--success)}
 .routine-entry.done .image-slot{border-color:#18bf68}
 .routine-entry.done strong{color:var(--green)}
-.routine-check{display:grid;place-items:center;cursor:pointer}
-.routine-check:hover,#review-list label:hover{background:var(--hover)}
-.routine-check input,#review-list input{width:17px;height:17px;accent-color:#098859;cursor:pointer;flex:none}
-.routine-row{padding-right:4px}
+#review-list label:hover{background:var(--hover)}
+#review-list input{width:17px;height:17px;accent-color:#098859;cursor:pointer;flex:none}
 #review-list label{display:flex;gap:9px;align-items:center;padding:9px 0;border-block-start:1px solid var(--line);cursor:pointer}
 #review-list small{display:block;color:var(--muted)}
 #review-list strong{font-weight:600}
 #routine-review form{position:sticky;bottom:0;background:var(--panel);padding-top:6px}
 @media(max-width:530px){
-  .routine-entry{grid-template-columns:minmax(0,1fr) 35px}
-  .routine-row{padding-right:0}
   .routine-identity strong{overflow-wrap:anywhere}
   .routine-title h1{font-size:16px;gap:4px}
   #routine-help{width:21px;height:21px}

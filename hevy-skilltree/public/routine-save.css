@@ -1,5 +1,8 @@
 .routine-actions,.save-actions{display:flex;align-items:center;gap:6px}
 #hevy-save{background:#255fc2;color:white;padding:9px 12px;border-radius:6px;font-weight:600;white-space:nowrap}
+#hevy-save.synced{background:var(--active);color:var(--blue)}
+#hevy-save.changed{box-shadow:0 0 0 3px var(--ring)}
+#hevy-save.changed::before{content:"";display:inline-block;width:6px;height:6px;background:currentColor;border-radius:50%;vertical-align:middle;margin-right:6px}
 #hevy-save:hover{filter:brightness(1.1)}
 .routine-note:empty{display:none}
 #save-review{width:min(470px,94vw);max-height:90dvh}
@@ -14,6 +17,8 @@
 .save-row small{display:inline-block;margin-left:5px;color:#975409;font-size:11px}
 [data-theme=dark] .save-row small{color:#ffc266}
 .save-row select{background:var(--band);min-width:0;color:var(--ink);font-size:12px;padding:7px 4px;border:1px solid var(--line);border-radius:5px}
+.save-warmup{margin:9px 0}
+#warmup-note{white-space:pre-line;line-height:1.6}
 #save-hint{font-size:12px}
 @media(max-width:530px){
   .routine-title:has(#hevy-save:not([hidden])){flex-wrap:wrap}

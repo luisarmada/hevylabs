@@ -112,7 +112,7 @@ header:has(#settings:popover-open) #menu:after,.toolbar:has(#view-menu:popover-o
 kbd{font-size:12px;color:var(--muted);font-family:inherit}
 #legend{padding:7px 13px;width:max-content;margin-bottom:7px;max-height:calc(100dvh - 180px);overflow:auto}
 #legend span{display:flex;align-items:center;gap:9px;height:22px;font-size:12px}
-#legend span:before,small:before{content:'';display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--color)}
+#legend span:before,#skill-state:before{content:'';display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--color)}
 @media(max-width:790px){
 nav{left:10px}
 header{top:10px;left:10px}
@@ -161,7 +161,6 @@ nav{bottom:max(10px,env(safe-area-inset-bottom))}
 .skill-row button:hover{text-decoration:underline}
 @media(max-width:790px){
 #chart{inset:calc(116px + var(--login-space,0px)) 10px 8px}
-.chart-summary span{display:none}
 #columns{grid-template-columns:repeat(6,max(190px,47vw))}
 .skill-row{min-height:41px}
 .skill-row label{width:34px}
@@ -169,8 +168,7 @@ nav{bottom:max(10px,env(safe-area-inset-bottom))}
 }
 
 @media(max-width:1245px){
-  .chart-summary span{display:none}
-  .chart-summary:after{content:'Scroll across for more categories →';font-size:11px}
+    .chart-summary:after{content:'Scroll across for more categories →';font-size:11px}
 }
 @media(max-width:790px){
   #columns{grid-template-columns:repeat(6,clamp(211px,50vw,255px))}

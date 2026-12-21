@@ -1,4 +1,13 @@
 // Append new nodes to preserve existing local achievement indices.
+const timedSkills=new Set([
+  'Dead hang','Front lever','L-sit','Side plank','Handstand','Reverse plank',
+  'Tuck front lever','Advanced tuck lever','Straddle front lever','German hang','Tuck back lever',
+  'Straddle back lever','Back lever','Tuck hold','Hollow hold','Tuck L-sit','V-sit','Tuck flag',
+  'Straddle flag','Human flag','Arch body hold','Dragon press','Manna','One-arm plank','High plank',
+  'Pike hold','Support hold','Wall handstand','Ring support hold','Wall headstand','One-arm handstand',
+  'Ring shoulder stand','Ring handstand','Frog stand','Crow pose','Tuck planche','Planche','Elbow lever',
+  'Straddle planche','Ring planche','Maltese','Table bridge','Bridge','One-leg bridge'
+])
 const levels = ['Beginner','Intermediate','Advanced','Elite']
 const parents = [[],[0],[0],[1],[2],[3],[4],[5],[6]]
 const branches = {
@@ -415,4 +424,4 @@ const prerequisites = {
   'Bridge': {'Table bridge':'25–35 s'},
   'One-leg bridge': {'Bridge':'20–30 s'},
 }
-if(typeof module!=='undefined') module.exports={prerequisites,routes,branches,parents,skillStatus,milestones,variations,landmarkSkills,simplifiedIndices,simplifiedGoals}
+if(typeof module!=='undefined') module.exports={timedSkills,prerequisites,routes,branches,parents,skillStatus,milestones,variations,landmarkSkills,simplifiedIndices,simplifiedGoals}

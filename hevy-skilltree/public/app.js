@@ -495,6 +495,16 @@ function updateChecks(branch,i){
   }
 }
 let origin
+function inspectRoutineSkill(name){
+  const {path,index}=skillLocations.get(name)
+  show(path,index)
+}
+el('routine-work').onclick=event=>{
+  const row=event.target.closest('.routine-row')
+  if(!row) return
+  origin=row.dataset
+  inspectRoutineSkill(row.dataset.exercise)
+}
 function show(branch,i,refresh=false) {
   const [name,level,desc]=routes[branch][i]
   const targets=prerequisites[name]
@@ -505,11 +515,13 @@ function show(branch,i,refresh=false) {
   popup.style.setProperty('--color',branches[branch][2])
   el('details').innerHTML=`<small id="skill-state"></small>
   <h2 id="title">${name}</h2><div class="grade">${meter(level)} ${levels[level-1]}</div><p>${desc}</p>
+  ${origin.slot?'<div id="routine-substitute"></div>':''}
   <div id="exercise-record" aria-live="polite"></div>
   <h3>Suggested prerequisites</h3>
   ${suggestions}
   ${name==='Straight bar dip'?'<div class="next-skill">'+skillLink('Muscle-up','Next skill')+'</div>':''}
   ${variations[name] ? `<details><summary>Related variations</summary><p>${variations[name].join(' · ')}</p></details>` : ''}
+  ${origin.slot?'':'<button type="button" id="train-skill">Use in routine →</button>'}
   <div class="skill-actions">
     <span id="achievement-source"></span>
     <label><input type="checkbox" id="star">Milestone</label>
@@ -519,6 +531,16 @@ function show(branch,i,refresh=false) {
   if(typeof fillHistory==='function') fillHistory(name,expanded)
   else el('exercise-record').textContent='Restart the local server to enable Hevy history.'
   popup.querySelectorAll('[data-parent]').forEach(link=>link.onclick=()=>show(link.dataset.path || branch,+link.dataset.parent))
+  if(origin.slot) routineBuilder.popupActions(el('routine-substitute'),origin.slot,name,inspectRoutineSkill)
+  else el('train-skill').onclick=()=>{
+    const label=routineBuilder.train(name)
+    popup.close()
+    view.value=builderMode
+    view.onchange()
+    const pick=el('routine-work').querySelector('[data-slot="'+label+'"]')
+    pick.scrollIntoView({block:'nearest'})
+    pick.focus({preventScroll:true})
+  }
   el('toggle').onchange=()=>toggleSkill(branch,i)
   el('star').onchange=e=>{
     if(e.target.checked) stars.add(name)
@@ -644,7 +666,7 @@ el('reset-progress').onclick=()=>{
   if(autoPrefs.enabled) return
   el('reset-message').textContent=''
   el('reset-progress').hidden=true
-  el('reset-scope').textContent='Clear manual and routine achievements and restore default stars on this device.'+
+  el('reset-scope').textContent='Clear manual achievements and restore default stars on this device.'+
     (autoPrefs.excluded.length?' Your manual exclusions will also be cleared.':'')+' Hevy data and settings stay unchanged.'
   el('reset-confirm').hidden=false
   el('reset-cancel').focus()

@@ -6,7 +6,7 @@ This guide describes the local build. Review the [developer terms](https://devel
 
 - Check [OAuth apps](https://developers.hevy.com/apps) for exactly `read-workout`, `modify-exercise` and `modify-routine`. Hevy determines permissions at registration. The login URL cannot narrow them. If the registration has broader scopes, decline and ask Hevy to change them before testing with others.
 - Test both Link Hevy buttons, Cancel, provider denial, account switching and the Privacy link. A local notice acknowledgement precedes OAuth. Neither component by itself establishes a valid legal basis for processing health data.
-- No body measurements, pinned notes, external analytics, cross-user comparisons, AI processing or workout writes are used. Review every new data use, permission or provider with Hevy before activation.
+- No body measurements, personal pinned notes, external analytics, cross-user comparisons, AI processing or workout writes are used. Review every new data use, permission or provider with Hevy before activation.
 
 ## Deletion and revocation
 

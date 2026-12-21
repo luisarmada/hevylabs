@@ -268,6 +268,11 @@ function skilltreeServer({id,secret,origin='http://localhost:3000',request=fetch
         cookie('skilltree_session',next,sessionSeconds)
         return redirect('/?login=ok')
       }
+      if(route==='GET /api/routine/status'){
+        if(!active || !session.account || req.headers['x-skilltree-session']!==session.tag) return reply(401,{error:'expired'})
+        const result=await routineRoute(session,'status',null,path=>hevyRequest(session,path))
+        return reply(result.status,result.body)
+      }
       if(route==='POST /api/routine/preview' || route==='POST /api/routine/save'){
         if(!active || !session.account || req.headers['x-skilltree-session']!==session.tag) return reply(401,{error:'expired'})
         const parts=[]

@@ -1,10 +1,43 @@
 const hevyRoutine=(()=>{
   const open=el('hevy-save'),dialog=el('save-review'),preview=el('save-preview')
   const form=el('save-form'),submit=el('save-submit'),cancel=el('save-cancel')
-  const warm=el('include-warmup'),consent=el('allow-exercises'),replace=el('allow-replace')
+  const consent=el('allow-exercises'),replace=el('allow-replace')
   const list=el('save-rows'),status=el('save-status')
   let draft,choices,request,writing=false
+  let savedState,checking
+  function syncButton(){
+    const update=!!savedState?.update
+    const changed=update && routineBuilder.selection().some((name,i)=>{
+      if(savedState.selection) return savedState.selection[i]!==name
+      return savedState.matches && !savedState.matches[i].includes(name)
+    })
+    open.textContent=update?'Update in Hevy':'Save to Hevy'
+    open.classList.toggle('synced',update&&!changed)
+    open.classList.toggle('changed',changed)
+    open.title=changed?'Routine changed since the last save':open.textContent
+  }
+  async function refreshStatus(){
+    if(open.hidden || el('builder').hidden || dialog.open || writing) return
+    checking?.abort()
+    const controller=new AbortController()
+    checking=controller
+    try{
+      const res=await accountFetch('/api/routine/status',{signal:controller.signal,cache:'no-store'})
+      if(controller.signal.aborted) return
+      if(res.status===401) return window.dispatchEvent(new Event('hevy-expired'))
+      if(!res.ok) return
+      const data=await res.json()
+      if(controller.signal.aborted) return
+      savedState=data
+      syncButton()
+    }catch{ /* The save preview independently checks the destination. */ }
+  }
+  el('builder').addEventListener('routine-rendered',syncButton)
+  new MutationObserver(refreshStatus).observe(el('builder'),{attributes:true,attributeFilter:['hidden']})
   function setSession(connected){
+    checking?.abort()
+    savedState=null
+    syncButton()
     open.hidden=!connected
     if(dialog.open) dialog.close()
     request?.abort()
@@ -12,16 +45,18 @@ const hevyRoutine=(()=>{
     list.replaceChildren()
     el('save-name').textContent=''
     el('routine-note').textContent=''
+    if(connected) queueMicrotask(refreshStatus)
   }
   function errorMessage(response,data){
     if(response.status===429) return 'Hevy rate limit reached. Try again in five minutes.'
     const messages={
+      'warmup':'Hevy’s built-in Warm Up exercise is unavailable. Refresh your library and try again.',
       'limit':'Hevy’s routine limit has been reached.',
       'exercise-limit':'Hevy’s custom exercise limit has been reached.',
       'changed':'The routine or library changed. Reopen the preview to review it again.',
       'ambiguous':'Multiple Hevy routines have this title. Rename the duplicates in Hevy first.',
       'busy':'Another change is in progress. Try again shortly.',
-      'conflict':'An exercise name conflicts with your library. Change the variation or omit the warm-up.',
+      'conflict':'An exercise name conflicts with your library. Change the variation or choose a verified substitute.',
       'exercise':'Could not save a custom exercise. Check exercise permissions and your library.'
     }
     if(messages[data.error]) return messages[data.error]
@@ -35,7 +70,6 @@ const hevyRoutine=(()=>{
     if(!res.ok) throw new Error(errorMessage(res,data))
     return data
   }
-  function included(row){return !!row.group || warm.checked}
   function describe(row){
     if(row.kind==='create') return 'Create · '+(row.target.endsWith(' s')?'time':'reps')
     if(row.kind==='link') return 'Link existing'
@@ -43,9 +77,10 @@ const hevyRoutine=(()=>{
     return 'Linked'
   }
   function summary(){
+    el('warmup-note').textContent=routineBuilder.warmupNote(choices)
     let create=0,link=0,conflict=false
     draft.rows.forEach((row,i)=>{
-      if(!included(row)||choices[i]!==row.name) return
+      if(choices[i]!==row.name) return
       if(row.kind==='create') create++
       if(row.kind==='link') link++
       if(row.kind==='conflict') conflict=true
@@ -56,15 +91,18 @@ const hevyRoutine=(()=>{
     if(link) actions.push('link '+link+' existing exercise'+(link===1?'':'s'))
     el('exercise-consent').hidden=!count
     el('exercise-consent').querySelector('span').textContent='I agree to '+actions.join(' and ')+' in Hevy.'
-    el('save-hint').textContent=conflict?'Resolve name conflicts by choosing a substitute, changing the workout or omitting the warm-up.':
-      'Substitutes affect only the Hevy copy. Timed holds start at 10s.'+
-      (create?' Created exercises remain in Hevy if saving the routine fails.':'')
+    el('save-conflict').hidden=!conflict
+    const hints=[]
+    if(draft.rows.some(row=>row.alternatives.length))
+      hints.push('Skilltree remembers substitutions for the Hevy copy after saving.')
+    if(create) hints.push('New custom exercises stay in your Hevy library even if the routine fails to save.')
+    el('save-hint').hidden=!hints.length
+    el('save-hint').textContent=hints.length?'Saving to Hevy · '+hints.join(' '):''
     submit.disabled=conflict || (!!count&&!consent.checked) || (draft.recovered&&!replace.checked)
   }
   function showRows(){
     list.replaceChildren()
     draft.rows.forEach((row,i)=>{
-      if(!included(row)) return
       const line=document.createElement('div')
       line.className='save-row'
       const title=document.createElement('span')
@@ -72,7 +110,7 @@ const hevyRoutine=(()=>{
       line.append(title)
       if(row.kind!=='linked'){
         const flag=document.createElement('small')
-        flag.textContent='Unlinked'
+        flag.textContent=row.preferred===choices[i]?'Saved substitute':'Unlinked'
         title.append(flag)
       }
       if(row.alternatives.length){
@@ -86,6 +124,7 @@ const hevyRoutine=(()=>{
         select.onchange=()=>{
           choices[i]=select.value
           consent.checked=false
+          title.querySelector('small').textContent=row.preferred===select.value?'Saved substitute':'Unlinked'
           summary()
         }
         line.append(select)
@@ -98,12 +137,12 @@ const hevyRoutine=(()=>{
     })
     summary()
   }
-  warm.onchange=()=>{consent.checked=false;showRows()}
   consent.onchange=replace.onchange=summary
   dialog.addEventListener('cancel',event=>{if(writing) event.preventDefault()})
   cancel.onclick=()=>dialog.close()
   dialog.onclose=()=>{request?.abort();draft=null}
   open.onclick=async()=>{
+    checking?.abort()
     const controller=new AbortController()
     request=controller
     form.reset()
@@ -113,14 +152,16 @@ const hevyRoutine=(()=>{
     try{
       const data=await send('preview',{names:routineBuilder.selection()},controller.signal)
       if(controller.signal.aborted) return
+      savedState={update:data.update,selection:data.selection,matches:data.matches}
+      syncButton()
       draft=data
-      choices=draft.rows.map(row=>row.name)
-      warm.checked=draft.includeWarmup
+      choices=draft.rows.map(row=>row.preferred??row.name)
       el('save-name').textContent=draft.title
       el('save-notes').textContent=draft.notes
+      el('save-action').hidden=!draft.update
       el('save-action').textContent=draft.update?
         (draft.recovered?'Found a routine with this name. ':'')+'Updating replaces its exercises, sets and notes. Its folder stays the same.':
-        'Create a routine with three supersets and a core triplet. Rest timers and rep ranges are included.'
+        ''
       el('replace-consent').hidden=!draft.recovered
       submit.textContent=draft.update?'Update in Hevy':'Save to Hevy'
       preview.hidden=submit.hidden=false
@@ -139,9 +180,11 @@ const hevyRoutine=(()=>{
     status.textContent='Saving to Hevy…'
     dialog.scrollTop=0
     try{
-      const result=await send('save',{token:draft.token,warmup:warm.checked,choices,
+      const result=await send('save',{token:draft.token,choices,
         confirm:true,confirmExercises:consent.checked,replace:replace.checked},signal)
       if(signal.aborted) return
+      savedState={update:true,selection:result.selection}
+      syncButton()
       for(const name of result.linked) if(skillLocations.has(name)) historySkills.add(name)
       dialog.close()
       el('routine-note').textContent=result.updated?'Routine updated in Hevy.':'Routine saved to Hevy.'

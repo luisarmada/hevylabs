@@ -1,83 +1,121 @@
-// The order is a preference for this template, independent of the tree layout.
-// A few RR variations (e.g. negatives) are available only in the builder.
 const routineBuilder=(()=>{
+  const tree=typeof module==='undefined'?{routes,prerequisites,timedSkills,milestones}:require('./skills.js')
+  const skills=new Map()
+  for(const [path,list] of Object.entries(tree.routes)){
+    for(const [index,[name,level]] of list.entries()){
+      const needs=tree.prerequisites[name]
+      const parents=tree.milestones(path,index).map(i=>list[i][0])
+      skills.set(name,{level,parents,needs:typeof needs==='string'?[]:Object.keys(needs)})
+    }
+  }
+  // Keep slot keys stable for existing plans. Each tree node belongs to exactly one slot.
+  const posterior=new Set(['Glute bridge','Single-leg bridge','Single-leg deadlift','Natural leg press',
+    'Nordic negative','Nordic curl','One-leg Nordic curl','Reverse plank','Table bridge','Bridge','One-leg bridge'])
+  const lateral=new Set(['Side plank','One-arm plank','Pallof press','Tuck flag','Straddle flag','Human flag'])
+  const compression=new Set(['Tuck hold','Tuck L-sit','L-sit','V-sit','Manna'])
+  const back=new Set(['Arch body hold','Hyperextension'])
+  function slot(label,path,starter,include=()=>true){
+    const options=tree.routes[path].map(([name])=>name).filter(include)
+    options.sort((a,b)=>skills.get(a).level-skills.get(b).level)
+    return [label,path,options,starter]
+  }
   const blocks=[
-    ['Pair 1',
-      ['Pull-up','Vertical pull',['Scapular pull-up','Arch hang','Negative pull-up','Assisted chin-up','Chin-up','Pull-up','Chest-to-bar pull-up','L-sit pull-up','Archer pull-up','One-arm pull-up']],
-      ['Squat','Legs',['Assisted squat','Bodyweight squat','Split squat','Step-up','Bulgarian split squat','Assisted pistol squat','Shrimp squat','Pistol squat','Elevated shrimp squat','Weighted pistol squat']]],
-    ['Pair 2',
-      ['Dip','Vertical push',['Support hold','Negative dip','Parallel bar dip','Straight bar dip','Ring dip','L-sit dip','Rings turned out dip','Bulgarian dip']],
-      ['Hinge','Legs',['Bodyweight Romanian deadlift','Single-leg deadlift','Banded Nordic negative','Banded Nordic curl','Nordic negative','Nordic curl','One-leg Nordic curl']]],
-    ['Pair 3',
-      ['Row','Horizontal pull',['Vertical row','Incline row','Inverted row','Wide row','Tuck front lever','Tuck lever row','Archer row','Front lever row','One-arm row']],
-      ['Push-up','Horizontal push',['Wall push-up','Incline push-up','Push-up','Diamond push-up','Ring push-up','Pseudo planche push-up','Archer push-up','Rings turned out push-up','One-arm push-up']]],
+    ['Pair 1',slot('Pull-up','Vertical pull','Dead hang'),
+      slot('Squat','Legs','Bodyweight squat',n=>!posterior.has(n))],
+    ['Pair 2',slot('Dip','Vertical push','High plank'),
+      slot('Hinge','Legs','Glute bridge',n=>posterior.has(n))],
+    ['Pair 3',slot('Row','Horizontal pull','Incline row'),
+      slot('Push-up','Horizontal push','Incline push-up')],
     ['Core triplet',
-      ['Anti-extension','Core',['High plank','Hollow hold','Knee raise','Leg raise','Kneeling ab wheel','Ring rollout','Standing ab wheel','One-arm ab wheel']],
-      ['Anti-rotation','Core',['Pallof press','Assisted Copenhagen plank','Copenhagen plank','Ring Pallof press']],
-      ['Extension','Core',['Arch body hold','Arch raises','Reverse hyperextension','Hyperextension','Weighted hyperextension']]]
+      slot('Anti-extension','Core','Hollow hold',n=>!lateral.has(n)&&!compression.has(n)&&!back.has(n)),
+      slot('Anti-rotation','Core','Pallof press',n=>lateral.has(n)),
+      slot('Extension','Core','Arch body hold',n=>back.has(n)||compression.has(n))]
   ]
-  const holds=new Set(['Support hold','Tuck front lever','High plank','Hollow hold','Assisted Copenhagen plank','Copenhagen plank','Arch body hold'])
+  function movement(label,name){
+    if(compression.has(name)) return 'Compression'
+    if(lateral.has(name)) return name==='Pallof press'?label:'Lateral core'
+    if(label==='Anti-extension' && /raise|Toes|wiper/.test(name)) return 'Hanging core'
+    if(label==='Dip' && !/dip|support hold/i.test(name)) return 'Vertical push'
+    if(label==='Hinge' && /bridge|plank/i.test(name)) return 'Bridge'
+    if(label==='Row' && !/row/.test(name)) return 'Horizontal pull'
+    if(label==='Push-up' && !/push-up/.test(name)) return 'Horizontal push'
+    if(label==='Pull-up' && !/pull-up/i.test(name)) return 'Vertical pull'
+    return label
+  }
+  function ancestors(name,seen=new Set()){
+    const {needs,parents}=skills.get(name)
+    for(const need of [...needs,...parents]){
+      if(seen.has(need)) continue
+      seen.add(need)
+      ancestors(need,seen)
+    }
+    return seen
+  }
+  const before=new Map([...skills.keys()].map(name=>[name,ancestors(name)]))
+  function alternatives({name,options}){
+    return options.filter(n=>n!==name && skills.get(n).level>=skills.get(name).level && !before.get(name).has(n))
+  }
+  function strongest(options,done){
+    return options.filter(n=>done.has(n)).sort((a,b)=>skills.get(b).level-skills.get(a).level ||
+      before.get(b).size-before.get(a).size)[0]
+  }
   const key='skilltree:routine:rr:v1'
   const snapshotKey='skilltree:routine:work:v1'
-  const extraKey='skilltree:routine:achieved:v1'
-  let saved={},overrides={},extra=new Set(),unavailable=false
+  // Retired builder-only variations migrate to a tree starting point, never to an achievement.
+  const legacy=new Map([
+    ['Arch hang','Dead hang'],['Negative pull-up','Scapular pull-up'],['Assisted squat','Bodyweight squat'],
+    ['Negative dip','Support hold'],['Bodyweight Romanian deadlift','Glute bridge'],
+    ['Banded Nordic negative','Single-leg bridge'],['Banded Nordic curl','Single-leg bridge'],
+    ['Vertical row','Incline row'],['Wall push-up','Incline push-up'],['Ring rollout','Kneeling ab wheel'],
+    ['Assisted Copenhagen plank','Side plank'],['Copenhagen plank','Side plank'],['Ring Pallof press','Pallof press'],
+    ['Arch raises','Arch body hold'],['Reverse hyperextension','Hyperextension'],['Weighted hyperextension','Hyperextension']
+  ])
+  function restore(label,name){
+    if(label==='Anti-extension' && name==='High plank') return 'Hollow hold'
+    return legacy.get(name) || name
+  }
+  let saved={},overrides={},unavailable=false
   function plan(done,picks={},snapshot={}){
     return blocks.map(([title,...slots],i)=>({
       title,rest:i===3?60:90,
-      rows:slots.map(([label,path,options])=>{
+      rows:slots.map(([label,path,options,starter])=>{
         const suggested=options.includes(snapshot[label])?snapshot[label]:
-          options.findLast(name=>done.has(name)) || options[0]
+          strongest(options,done) || starter
         const manual=options.includes(picks[label])
         const name=manual?picks[label]:suggested
-        const target=holds.has(name)?'10–30 s':i===3?'8–12':'5–8'
+        const target=tree.timedSkills.has(name)?'10–30 s':i===3?'8–12':'5–8'
         return {label,path,options,suggested,manual,name,target}
       })
     }))
   }
   function warmup(work){
     const prep=[['Shoulder band warm-up','5–10'],['Squat sky reaches','5–10'],['Wrist prep','10+'],['Dead bugs','30 s']]
-    function reached(block,index,threshold){
-      const {name,options}=work[block].rows[index]
-      return options.indexOf(name)>=options.indexOf(threshold)
-    }
-    if(reached(0,0,'Negative pull-up')) prep.push(['Arch hangs','10'])
-    if(reached(1,0,'Negative dip')) prep.push(['Support hold','30 s'])
-    if(reached(0,1,'Bulgarian split squat')) prep.push(['Easier squat variation','10'])
-    if(reached(1,1,'Banded Nordic curl')) prep.push(['Easier hinge variation','10'])
+    const [pull,squat,push,hinge]=rows(work).map(row=>row.name)
+    if(skills.get(pull).level>=2) prep.push(['Arch hangs','10'])
+    if(before.get(push).has('Support hold')) prep.push(['Support hold','30 s'])
+    else if(skills.get(push).level>=2) prep.push(['Pike hold','20 s'])
+    if(skills.get(squat).level>=2) prep.push(['Easier squat variation','10'])
+    if(skills.get(hinge).level>=2) prep.push(['Glute bridge','10'])
     return prep
   }
-  // Alternatives in a slot can belong to different paths. Do not advance
-  // someone from e.g. a ring dip to an unrelated variation by list position.
-  const next=new Map([
-    ['Scapular pull-up','Arch hang','Negative pull-up','Pull-up','Chest-to-bar pull-up'],
-    ['Assisted chin-up','Chin-up'],['Archer pull-up','One-arm pull-up'],
-    ['Assisted squat','Bodyweight squat','Split squat','Bulgarian split squat','Shrimp squat','Elevated shrimp squat'],
-    ['Assisted pistol squat','Pistol squat','Weighted pistol squat'],
-    ['Support hold','Negative dip','Parallel bar dip','Ring dip','Rings turned out dip'],
-    ['Bodyweight Romanian deadlift','Single-leg deadlift','Banded Nordic negative','Banded Nordic curl','Nordic curl','One-leg Nordic curl'],
-    ['Nordic negative','Nordic curl'],
-    ['Vertical row','Incline row','Inverted row','Wide row','Archer row','One-arm row'],
-    ['Tuck front lever','Tuck lever row','Front lever row'],
-    ['Wall push-up','Incline push-up','Push-up','Diamond push-up','Pseudo planche push-up'],
-    ['Archer push-up','One-arm push-up'],['Ring push-up','Rings turned out push-up'],
-    ['High plank','Kneeling ab wheel','Standing ab wheel','One-arm ab wheel'],
-    ['Knee raise','Leg raise'],['Assisted Copenhagen plank','Copenhagen plank'],
-    ['Pallof press','Ring Pallof press'],
-    ['Arch body hold','Arch raises','Reverse hyperextension','Hyperextension','Weighted hyperextension']
-  ].flatMap(path=>path.slice(1).map((name,i)=>[path[i],name])))
   const rows=work=>work.flatMap(block=>block.rows)
   function changes(work,done){
     const result=[]
-    for(const {label,name,options,manual} of rows(work)){
-      const highest=options.findLast(n=>done.has(n))
-      const match=options.indexOf(highest)>options.indexOf(name)?highest:null
-      const to=match || (done.has(name) && next.get(name))
-      if(to && options.includes(to)) result.push({label,name,to,manual})
+    for(const row of rows(work)){
+      const {label,name,manual}=row
+      const allowed=alternatives(row)
+      const match=strongest(allowed.filter(n=>before.get(n).has(name)),done)
+      const ready=allowed.filter(n=>!done.has(n) && skills.get(n).needs.every(need=>done.has(need)))
+      const next=ready.filter(n=>skills.get(n).needs.includes(name))
+      const others=ready.filter(n=>!next.includes(n))
+      const to=match || (done.has(name) && (next[0] || others[0]))
+      if(to) result.push({label,name,to,manual,other:!match&&!next.length,
+        choices:[...new Set([to,...next,...others])]})
     }
     return result
   }
   function achievements(){
-    const done=new Set(extra)
+    const done=new Set()
     for(const [branch,list] of Object.entries(routes)){
       for(const index of progress(branch)) done.add(list[index][0])
     }
@@ -88,8 +126,7 @@ const routineBuilder=(()=>{
     catch{unavailable=true}
   }
   function resetAchievements(){
-    extra.clear()
-    store(extraKey,[])
+    try{localStorage.removeItem('skilltree:routine:achieved:v1')}catch{unavailable=true}
   }
   function positionGuide(){
     const guide=el('routine-guide')
@@ -106,13 +143,23 @@ const routineBuilder=(()=>{
       'Choose changes you’re ready for. Check that you can complete all three sets at the top of the range.':
       'No new progressions yet. Mark a skill achieved or choose a variation directly in your routine.'
     list.replaceChildren()
-    for(const {label,name,to,manual} of proposals){
+    for(const {label,name,to,manual,choices,other} of proposals){
       const item=document.createElement('label')
       item.innerHTML='<input type="checkbox"><span><small></small><strong></strong></span>'
-      item.querySelector('input').checked=!manual
-      item.querySelector('small').textContent=label+(manual?' · Custom':'')
+      const check=item.querySelector('input')
+      check.checked=!manual&&!other
+      item.querySelector('small').textContent=movement(label,name)+(other?' · Explore another branch':manual?' · Custom':'')
       item.querySelector('strong').textContent=name+' → '+to
-      list.append(item)
+      if(choices.length>1){
+        item.querySelector('strong').textContent=name+' →'
+        const pick=document.createElement('select')
+        pick.setAttribute('aria-label','Next exercise after '+name)
+        for(const n of choices) pick.add(new Option(n,n))
+        pick.onchange=()=>{check.checked=true}
+        const group=document.createElement('div')
+        group.append(item,pick)
+        list.append(group)
+      }else list.append(item)
     }
     const apply=el('apply-routine')
     const update=()=>{apply.disabled=!list.querySelector('input:checked')}
@@ -124,7 +171,7 @@ const routineBuilder=(()=>{
       if(event.submitter!==apply) return
       proposals.forEach(({label,to},i)=>{
         if(!list.children[i].querySelector('input').checked) return
-        saved[label]=to
+        saved[label]=list.children[i].querySelector('select')?.value || to
         delete overrides[label]
       })
       store(snapshotKey,saved)
@@ -138,44 +185,26 @@ const routineBuilder=(()=>{
     try{
       previous=JSON.parse(localStorage.getItem(snapshotKey))||{}
       const selected=JSON.parse(localStorage.getItem(key))
-      const local=JSON.parse(localStorage.getItem(extraKey))
       for(const {label,options} of rows(plan(new Set()))){
-        if(options.includes(selected?.[label])) overrides[label]=selected[label]
-        for(const name of options){
-          if(!skillLocations.has(name) && Array.isArray(local) && local.includes(name)) extra.add(name)
-        }
+        const choice=restore(label,selected?.[label])
+        if(options.includes(choice)) overrides[label]=choice
+        previous[label]=restore(label,previous[label])
       }
     }catch{unavailable=true}
     const work=plan(achievements(),overrides,previous)
     saved=Object.fromEntries(rows(work).map(row=>[row.label,row.suggested]))
     store(snapshotKey,saved)
+    store(key,overrides)
     el('routine-work').innerHTML=work.map(({title,rest,rows})=>
       `<div class="routine-block"><h2>${title}<span>3 rounds · ${rest}s rest between sets</span></h2>`+
       rows.map(({label,path})=>`<div class="routine-entry">
-        <label class="routine-row" style="--path:${branches[path][2]}">
+        <button type="button" class="routine-row" data-slot="${label}" aria-haspopup="dialog" style="--path:${branches[path][2]}">
           <span class="image-slot" aria-hidden="true"></span>
           <span class="routine-identity"><small></small><strong></strong></span>
           <span class="routine-target"></span>
-          <select aria-label="${label} variation" data-slot="${label}"></select>
-        </label>
-        <label class="routine-check"><input type="checkbox"></label>
+        </button>
       </div>`).join('')+'</div>'
     ).join('')
-    el('routine-work').onchange=({target})=>{
-      if(target.type==='checkbox'){
-        const name=target.dataset.exercise
-        const location=skillLocations.get(name)
-        if(location) return toggleSkill(location.path,location.index)
-        if(target.checked) extra.add(name)
-        else extra.delete(name)
-        store(extraKey,[...extra])
-      }else{
-        if(target.value) overrides[target.dataset.slot]=target.value
-        else delete overrides[target.dataset.slot]
-        store(key,overrides)
-      }
-      render()
-    }
     el('rebuild').onclick=review
     el('routine-guide').ontoggle=positionGuide
     window.addEventListener('resize',positionGuide)
@@ -187,31 +216,90 @@ const routineBuilder=(()=>{
     const done=achievements()
     const work=plan(new Set(),overrides,saved)
     const elements=root.querySelectorAll('.routine-entry')
-    rows(work).forEach(({label,name,manual,suggested,target,options},index)=>{
-      const row=elements[index],select=row.querySelector('select')
-      row.querySelector('small').textContent=label+(manual?' · Custom':'')
+    rows(work).forEach(({label,name,manual,target},index)=>{
+      const row=elements[index]
+      row.querySelector('.routine-row').dataset.exercise=name
+      row.querySelector('small').textContent=movement(label,name)+(manual?' · Custom':'')
       row.querySelector('strong').textContent=name
       row.querySelector('.image-slot').dataset.exercise=name
       row.querySelector('.routine-target').textContent='3 × '+target
-      const check=row.querySelector('input')
-      check.dataset.exercise=name
-      check.checked=done.has(name)
-      check.setAttribute('aria-label',name+' achieved')
-      check.parentElement.title=(check.checked?'Unmark achievement':'Mark achieved')+
-        (skillLocations.has(name)?' · Shared with skill tree':' · Routine only')
-      row.classList.toggle('done',check.checked)
-      const choices=[new Option('Planned · '+suggested,''),...options.map(n=>new Option((done.has(n)?'✓ ':'')+n,n))]
-      if(select.length!==choices.length || [...select.options].some((o,i)=>o.text!==choices[i].text)) select.replaceChildren(...choices)
-      select.value=manual?name:''
+      row.classList.toggle('done',done.has(name))
+      row.querySelector('button').setAttribute('aria-label',name+(done.has(name)?', achieved':'')+', exercise details')
     })
+    el('builder').dispatchEvent(new Event('routine-rendered'))
     paintImages(root)
     el('routine-prep').innerHTML=warmup(work).map(([name,target])=>`<div>${name}<span>${target}</span></div>`).join('')
     el('routine-note').textContent=unavailable?'Storage unavailable. Changes last until reload.':
       ''
   }
+  function popupActions(panel,label,name,inspect){
+    const row=rows(plan(new Set(),overrides,saved)).find(r=>r.label===label)
+    const available=alternatives(row)
+    if(name!==row.name){
+      const back=document.createElement('button')
+      back.type='button'
+      back.textContent='← Back'
+      back.setAttribute('aria-label','Back to '+row.name)
+      back.onclick=()=>inspect(row.name)
+      panel.append(back)
+      if(!available.includes(name)) return
+      const apply=document.createElement('button')
+      apply.type='button'
+      apply.id='apply-substitute'
+      apply.textContent='Replace '+row.name
+      apply.onclick=()=>{
+        if(name===row.suggested) delete overrides[label]
+        else overrides[label]=name
+        store(key,overrides)
+        render()
+        popup.close()
+      }
+      panel.append(apply)
+      return
+    }
+    if(!available.length){
+      panel.textContent='No substitutes at this level or higher.'
+      return
+    }
+    const select=document.createElement('select')
+    select.id='substitute-skill'
+    select.setAttribute('aria-label','Substitute exercise')
+    const prompt=new Option('Substitute exercise','',true,true)
+    prompt.disabled=true
+    select.append(prompt)
+    const done=achievements()
+    for(let level=1;level<=levels.length;level++){
+      const group=document.createElement('optgroup')
+      group.label=levels[level-1]
+      for(const n of available){
+        if(skills.get(n).level===level) group.append(new Option((done.has(n)?'✓ ':'')+n,n))
+      }
+      if(group.children.length) select.append(group)
+    }
+    select.onchange=()=>inspect(select.value)
+    panel.append(select)
+  }
+  function train(name){
+    if(!el('routine-work').childElementCount) initialize()
+    const row=rows(plan(new Set(),overrides,saved)).find(r=>r.options.includes(name))
+    if(!row) return
+    if(row.name!==name){
+      overrides[row.label]=name
+      store(key,overrides)
+    }
+    return row.label
+  }
+  function workFromNames(names){
+    const slots=blocks.flatMap(([, ...rows])=>rows)
+    return plan(new Set(),Object.fromEntries(slots.map(([label],i)=>[label,names[i]])))
+  }
+  function warmupNote(names){
+    return warmup(workFromNames(names)).map(([name,target])=>
+      name+' · '+target+(target.endsWith(' s')?'':' reps')).join('\n')
+  }
   function selection(){
     return rows(plan(new Set(),overrides,saved)).map(row=>row.name)
   }
-  return {render,plan,warmup,changes,resetAchievements,selection}
+  return {render,plan,train,popupActions,alternatives,warmup,changes,resetAchievements,selection,workFromNames,warmupNote}
 })()
 if(typeof module!=='undefined') module.exports=routineBuilder

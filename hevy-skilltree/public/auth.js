@@ -131,8 +131,7 @@
       el('authorize').querySelector('.primary').disabled=!configured
       showDialog(link)
     }
-    const hint=connected?'History uses verified exercises only.':''
-    message.textContent=note || hint
+    message.textContent=note || ''
   }
   async function refresh(){
     if(offline) return display({},'')
