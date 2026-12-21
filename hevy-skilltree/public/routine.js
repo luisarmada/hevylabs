@@ -261,23 +261,51 @@ const routineBuilder=(()=>{
       panel.textContent='No substitutes at this level or higher.'
       return
     }
-    const select=document.createElement('select')
-    select.id='substitute-skill'
-    select.setAttribute('aria-label','Substitute exercise')
-    const prompt=new Option('Substitute exercise','',true,true)
-    prompt.disabled=true
-    select.append(prompt)
-    const done=achievements()
-    for(let level=1;level<=levels.length;level++){
-      const group=document.createElement('optgroup')
-      group.label=levels[level-1]
-      for(const n of available){
-        if(skills.get(n).level===level) group.append(new Option((done.has(n)?'✓ ':'')+n,n))
-      }
-      if(group.children.length) select.append(group)
+    const picker=document.createElement('details')
+    picker.id='substitute-picker'
+    picker.innerHTML='<summary id="substitute-skill">Substitute exercise</summary><div class="substitute-options"></div>'
+    const summary=picker.querySelector('summary')
+    const list=picker.querySelector('.substitute-options')
+    picker.ontoggle=()=>{
+      if(!picker.open) return
+      const done=achievements()
+      list.replaceChildren(...available.map(n=>{
+        const {level}=skills.get(n)
+        const button=document.createElement('button')
+        button.type='button'
+        button.className='substitute-option'
+        button.dataset.exercise=n
+        button.innerHTML=`<span class="image-slot" aria-hidden="true"></span>
+          <span class="substitute-name"></span>
+          <span class="substitute-level">${meter(level)}${levels[level-1]}</span>`
+        button.querySelector('.image-slot').dataset.exercise=n
+        button.querySelector('.substitute-name').textContent=n
+        if(done.has(n)){
+          button.classList.add('done')
+          button.setAttribute('aria-label',n+', '+levels[level-1]+', achieved')
+        }
+        button.onclick=()=>inspect(n)
+        return button
+      }))
+      paintImages(list)
+      list.scrollTop=0
     }
-    select.onchange=()=>inspect(select.value)
-    panel.append(select)
+    picker.onkeydown=event=>{
+      if(!picker.open) return
+      if(event.key==='Escape'){
+        event.preventDefault()
+        picker.open=false
+        summary.focus()
+        return
+      }
+      const items=[summary,...list.children]
+      const index=items.indexOf(event.target)
+      const next={ArrowDown:index+1,ArrowUp:index-1,Home:1,End:items.length-1}
+      if(!Object.hasOwn(next,event.key)) return
+      event.preventDefault()
+      items[Math.max(0,Math.min(items.length-1,next[event.key]))].focus()
+    }
+    panel.append(picker)
   }
   function train(name){
     if(!el('routine-work').childElementCount) initialize()

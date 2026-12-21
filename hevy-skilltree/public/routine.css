@@ -32,12 +32,25 @@ body:has(#builder:not([hidden])) .toolbar{width:max-content}
 .routine-row:hover{color:var(--ink)}
 .routine-entry.done .routine-row:hover{background:var(--success)}
 #routine-substitute{display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--muted);font-size:13px}
-#routine-substitute button,#substitute-skill{border-radius:6px;padding:8px 10px;font-size:13px;font-weight:600;color:var(--blue);background:var(--active)}
-#substitute-skill{width:100%;min-width:0}
-#substitute-skill option,#substitute-skill optgroup{background:var(--panel);color:var(--ink)}
-#routine-substitute button:first-child{flex:none}
+#routine-substitute>button,#details #substitute-skill{border-radius:6px;padding:8px 10px;font-size:13px;font-weight:600;color:var(--blue);background:var(--active)}
+#routine-substitute>button:first-child{flex:none}
 #routine-substitute #apply-substitute{flex:1;color:white;background:#255fc2}
-#routine-substitute :is(button,select):hover{filter:brightness(1.08)}
+#routine-substitute>button:hover,#substitute-skill:hover{filter:brightness(1.08)}
+#details #substitute-picker{margin:0;width:100%;min-width:0}
+#substitute-skill{display:flex;align-items:center;justify-content:space-between;list-style:none}
+#substitute-skill::-webkit-details-marker{display:none}
+#substitute-skill:after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);margin-right:3px}
+#substitute-picker[open] summary:after{transform:translateY(2px) rotate(225deg)}
+.substitute-options{margin-top:4px;border:1px solid var(--line);border-radius:7px;max-height:min(216px,32dvh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.substitute-option{display:grid;width:100%;grid-template-columns:27px minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 9px;text-align:left;font-size:13px;line-height:1.25;color:var(--ink)}
+.substitute-option+.substitute-option{border-top:1px solid var(--line)}
+.substitute-option .image-slot{position:relative;inset:auto;width:27px;height:27px;border:1.5px solid var(--color)}
+.substitute-option.done{color:var(--green);background:var(--success)}
+.substitute-option.done .image-slot{border-color:#18bf68}
+.substitute-option.done .substitute-name:after{content:' ✓'}
+.substitute-option:hover,.substitute-option:focus-visible{background:var(--hover);color:var(--ink);outline-offset:-3px}
+.substitute-level{display:grid;justify-items:end;gap:4px;font-size:11px;font-weight:400;color:var(--muted)}
+@media(max-width:370px){.substitute-option{gap:6px;padding-inline:6px;font-size:12px}}
 #train-skill{color:var(--blue);font-size:13px;font-weight:600;padding:7px 0 0}
 #train-skill:hover{text-decoration:underline}
 #review-list>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,48%);gap:6px;align-items:center;border-top:1px solid var(--line)}

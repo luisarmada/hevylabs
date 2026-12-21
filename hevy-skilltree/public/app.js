@@ -55,6 +55,7 @@ function setExerciseImages(images){
   exerciseImages=new Map(Object.entries(images))
   paintImages()
   if(!el('builder').hidden) paintImages(el('builder'))
+  if(popup.open) paintImages(popup)
 }
 const size = Object.values(routes).flat().length
 const sessions = new Map()
