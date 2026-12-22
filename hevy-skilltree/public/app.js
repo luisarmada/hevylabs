@@ -119,6 +119,19 @@ function progress(branch){
   routes[branch].forEach(([name],i)=>{if(autoMarks.has(name)) done.add(i)})
   return [...done]
 }
+function readPreference(key){
+  try{
+    const prefix='skilltree_'+key+'='
+    const cookie=document.cookie.split(';').map(item=>item.trim()).find(item=>item.startsWith(prefix))
+    return cookie && decodeURIComponent(cookie.slice(prefix.length))
+  }catch{return undefined}
+}
+function savePreference(key,value){
+  try{
+    document.cookie='skilltree_'+key+'='+encodeURIComponent(value)+'; Max-Age=31536000; Path=/; SameSite=Lax'+
+      (location.protocol==='https:'?'; Secure':'')
+  }catch{ /* View controls still work when cookies are blocked. */ }
+}
 const view = el('view')
 const viewMenu=el('view-menu')
 const builderMode='Routine builder'
@@ -127,13 +140,20 @@ const chartMode = 'Progression chart'
 const isChart = () => view.value === chartMode
 const treeDetail=el('tree-detail')
 const radial=()=>!view.value
-let simpleTree=false
+let simpleTree=readPreference('detail')==='simple'
+function selectView(value){
+  view.value=value
+  savePreference('view',value || 'tree')
+  view.onchange()
+}
 const simplified=()=>radial() && simpleTree
 for(const button of treeDetail.querySelectorAll('button')){
+  const simple=button.value==='simple'
+  button.setAttribute('aria-pressed',String(simpleTree===simple))
   button.onclick=()=>{
-    const simple=button.value==='simple'
     if(simpleTree===simple) return
     simpleTree=simple
+    savePreference('detail',button.value)
     for(const choice of treeDetail.querySelectorAll('button')){
       choice.setAttribute('aria-pressed',String(choice===button))
     }
@@ -163,8 +183,7 @@ for(const [heading,values] of [['Views',['',chartMode,builderMode]],['Categories
       viewMenu.hidePopover()
       view.focus({preventScroll:true})
       if(view.value===branch) return
-      view.value=branch
-      view.onchange()
+      selectView(branch)
     }
     group.append(option)
   }
@@ -609,8 +628,7 @@ function show(branch,i,refresh=false) {
   else el('train-skill').onclick=()=>{
     const label=routineBuilder.train(name)
     popup.close()
-    view.value=builderMode
-    view.onchange()
+    selectView(builderMode)
     const pick=el('routine-work').querySelector('[data-slot="'+label+'"]')
     pick.scrollIntoView({block:'nearest'})
     pick.focus({preventScroll:true})
@@ -655,19 +673,11 @@ function expandLegend(open) {
   el('legend').hidden=!open
   el('layers').setAttribute('aria-expanded',String(open))
 }
-function initialLegendOpen(){
-  try{
-    return !document.cookie.split(';').some(cookie=>cookie.trim()==='skilltree_legend=closed')
-  }catch{return true}
-}
-expandLegend(initialLegendOpen())
+expandLegend(readPreference('legend')!=='closed')
 el('layers').onclick=()=>{
   const open=el('legend').hidden
   expandLegend(open)
-  try{
-    document.cookie='skilltree_legend='+(open?'open':'closed')+'; Max-Age=31536000; Path=/; SameSite=Lax'+
-      (location.protocol==='https:'?'; Secure':'')
-  }catch{ /* The legend still works when cookies are blocked. */ }
+  savePreference('legend',open?'open':'closed')
 }
 const find = el('find')
 view.onchange=()=>{
@@ -735,6 +745,8 @@ find.oninput=()=>{find.setCustomValidity('')}
 find.onchange=()=>{if(choices.includes(find.value)) locate()}
 find.onkeydown=e=>{if(e.key==='Enter') {e.preventDefault(); locate()}}
 initAuto()
+const lastView=readPreference('view')
+view.value=[chartMode,builderMode,...Object.keys(routes)].includes(lastView)?lastView:''
 view.onchange()
 
 function closeReset(){
