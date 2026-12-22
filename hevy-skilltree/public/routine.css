@@ -2,8 +2,8 @@
 body:has(#builder:not([hidden])) .search{display:none}
 body:has(#builder:not([hidden])) #view{border:0;width:max-content;height:42px}
 body:has(#builder:not([hidden])) .toolbar{width:max-content}
-@media(width > 790px){
-  body:has(#builder:not([hidden])) #view-menu{left:50%;transform:translateX(-50%)}
+body:has(#builder:not([hidden])) :is(.toolbar,#view-menu){
+  left:50%;right:auto;transform:translateX(-50%);max-width:calc(100vw - 20px)
 }
 .routine-sheet{max-width:660px;margin:auto;font-size:13px;color:var(--muted)}
 .routine-title,.routine-warmup summary,.routine-block h2,#routine-prep div{display:flex;align-items:center;justify-content:space-between;gap:8px}
