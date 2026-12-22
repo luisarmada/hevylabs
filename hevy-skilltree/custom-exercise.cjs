@@ -84,7 +84,7 @@ async function customExercise(session,name,action,send,checkedItems){
   }else if(action!=='link' || !id) return {status:409}
   if(session.controller?.signal.aborted) return {status:401}
   if(session.links){
-    try{session.links.save(name,id)}
+    try{await session.links.save(name,id)}
     catch{return {status:503,body:{error:'save-link'}}}
   }
   session.custom.set(name,{id,unit:exercise.exercise_type==='duration'?'s':'reps'})

@@ -1,0 +1,19 @@
+{
+  "name": "skilltree-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "migrate": "wrangler d1 migrations apply DB --local",
+    "check": "wrangler deploy --dry-run --outdir .wrangler/bundle",
+    "configure": "node configure.mjs",
+    "release": "wrangler d1 migrations apply DB --remote -c wrangler.live.json && wrangler deploy -c wrangler.live.json",
+    "test": "npm run check && node --test integration.mjs",
+    "smoke": "node smoke.mjs",
+    "verify": "npm test && npm run smoke"
+  },
+  "devDependencies": {
+    "wrangler": "4.176.2",
+    "miniflare": "5.20261217.1"
+  }
+}

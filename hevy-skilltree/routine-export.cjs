@@ -1,6 +1,6 @@
 const {pinDemo,missingContent,skilltreeFolder}=require('./hevy-demos.cjs')
 const {randomUUID}=require('node:crypto')
-const {restoreLinks}=require('./custom-links.cjs')
+const {restoreLinks}=require('./restore-links.cjs')
 const {plan,workFromNames,warmupNote,alternatives:substitutes}=require('./public/routine.js')
 const {historyTemplates}=require('./history.cjs')
 const {customExercise,templates,validId,catalogue,existingMatch,matchesType}=require('./custom-exercise.cjs')
@@ -207,6 +207,16 @@ async function save(session,data,send){
     if(pending ? resolved.kind!==pending.kind || resolved.id!==pending.id :
        resolved.kind!=='linked'||String(resolved.id)!==String(ids.get(row.name))) fail(409,'changed')
   }
+  function resume(done){
+    const token=randomUUID()
+    const next=draft.rows.map((row,i)=>ids.has(chosen[i])
+      ? {...row,name:chosen[i],kind:'linked',id:ids.get(chosen[i]),alternatives:[]}
+      : {...row,alternatives:[]})
+    session.routineDraft={...draft,rows:next,token,linked:draft.linked??unresolved.map(row=>row.name),
+      done:[...(draft.done||[]),...done],selection:draft.selection??draft.rows.map(r=>r.name),
+      substitutions:draft.substitutions??substitutions}
+    return {continueToken:token}
+  }
   for(const row of unresolved){
     if(ids.has(row.name)) continue
     const result=await customExercise(session,row.name,row.kind,send,items)
@@ -217,23 +227,29 @@ async function save(session,data,send){
       throw Object.assign(new Error(error),{status:result.status,error,exercise:row.name})
     }
     ids.set(row.name,session.custom.get(row.name).id)
+    // A 204 create can require a second full catalogue read to recover the new ID.
+    if(session.noteBatch && row.kind==='create' && send.calls>=12) return resume([])
   }
   const folder=existing?.folder??await skilltreeFolder(send)
-  for(const name of chosen){
-    if(!templates.has(name)) continue
+  // A Worker can continue the confirmed export across bounded requests.
+  // Revalidate the destination and template IDs on each continuation.
+  const pendingNotes=chosen.filter(name=>templates.has(name) && !draft.done?.includes(name))
+  const batch=pendingNotes.slice(0,session.noteBatch && unresolved.length>4 ? 0 : session.noteBatch??pendingNotes.length)
+  for(const name of batch){
     try{await pinDemo(send,name,ids.get(name))}
     catch(error){
       throw Object.assign(new Error('notes'),{status:error.status||502,error:'notes',exercise:name})
     }
   }
+  if(batch.length<pendingNotes.length) return resume(batch)
   const payload=buildRoutine(rows,ids,{...existing,folder})
   const path=existing?'/routines/'+encodeURIComponent(existing.id):'/routines'
   const saved=extract(await remote(send,path,payload,existing?'PUT':'POST'))
   if(existing && String(saved.id)!==existing.id) fail(502,'response')
   session.controller?.signal.throwIfAborted()
-  const selection=draft.rows.map(row=>row.name)
-  session.links.saveRoutine({id:String(saved.id),substitutions,selection})
-  return {selection,updated:!!existing,linked:unresolved.map(row=>row.name)}
+  const selection=draft.selection??draft.rows.map(row=>row.name)
+  await session.links.saveRoutine({id:String(saved.id),substitutions:draft.substitutions??substitutions,selection})
+  return {selection,updated:!!existing,linked:draft.linked??unresolved.map(row=>row.name)}
 }
 async function routineRoute(session,commit,data,send){
   try{
@@ -250,4 +266,3 @@ async function routineRoute(session,commit,data,send){
   }
 }
 module.exports={routineRoute,buildRoutine,entries,resolve}
-

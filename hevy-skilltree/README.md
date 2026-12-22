@@ -39,6 +39,10 @@ Open [localhost:3000](http://localhost:3000). To link Hevy, follow the [OAuth se
 
 Manual progress, stars and routine choices stay in your browser. With Hevy linked, Skilltree can check your working sets daily and mark achievements using your thresholds. See the [user guide](docs/usage.md) for account controls, custom exercises and data deletion.
 
+## Cloudflare deployment
+
+[Deploy with Workers and D1](docs/cloudflare.md) for hosted testing. The guide covers the free tier, OAuth setup, privacy checks and release commands. Linking starts disabled.
+
 ## Development
 
 Run `node --test` from `hevy-skilltree/`. The tests use simulated Hevy responses.

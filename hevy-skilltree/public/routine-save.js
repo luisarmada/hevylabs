@@ -87,6 +87,7 @@ const hevyRoutine=(()=>{
     const data=await res.json().catch(()=>null)
     if(!data) throw new Error(errorMessage(res,{error:'response'}))
     if(!res.ok) throw new Error(errorMessage(res,data))
+    if(action==='save' && data.continueToken) return send(action,{...body,token:data.continueToken},signal)
     return data
   }
   function describe(row){

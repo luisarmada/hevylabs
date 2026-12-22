@@ -1,7 +1,7 @@
 const fs=require('node:fs')
 const path=require('node:path')
 const {createHash,randomUUID,randomBytes,createCipheriv,createDecipheriv,hkdfSync}=require('node:crypto')
-const {templates,validId,matchesType}=require('./custom-exercise.cjs')
+const {templates,validId}=require('./custom-exercise.cjs')
 
 // One small private file per account. Store confirmed exercise links and the saved routine reference.
 const lifetime=30*86400000
@@ -111,13 +111,5 @@ function accountStore(directory,key,secret){
   return store
 }
 
-function restoreLinks(session,items){
-  const byId=new Map(items.map(item=>[String(item.id),item]))
-  for(const [name,id] of session.savedLinks){
-    const item=byId.get(String(id))
-    if(!item?.is_custom || !matchesType(templates.get(name),item.type)) continue
-    if(!session.custom.has(name)) session.custom.set(name,{id,unit:item.type==='duration'?'s':'reps'})
-  }
-  delete session.savedLinks
-}
+const {restoreLinks}=require('./restore-links.cjs')
 module.exports={linkStore,restoreLinks,purgeExpired}

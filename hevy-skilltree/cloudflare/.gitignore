@@ -1,0 +1,6 @@
+.dev.vars*
+.env*
+.wrangler/
+wrangler.live.json
+dist/
+node_modules/

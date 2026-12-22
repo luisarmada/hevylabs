@@ -12,7 +12,7 @@
     invalid:'Login expired or invalid. Please try again.',
     storage:'Could not save your session. Check the server storage key and directory permissions.',
     failed:'Token exchange failed. Check your app credentials and try again.',
-    setup:'Set up OAuth in .env and restart the server.',
+    setup:'Hevy linking is unavailable on this site.',
     ok:'Hevy connected.'
   }
   const link=el('link-dialog'),manage=el('data-dialog')
@@ -36,22 +36,28 @@
     sync.disabled=true
     message.textContent='Checking custom exercise notes…'
     try{
-      const response=await accountFetch('/api/demos/sync',{method:'POST'})
-      if(tag!==accountTag) return
-      if(response.status===401){
-        endSession('Session ended. Sign in again to reconnect.')
-        return showHevyError('Demo sync stopped. Sign in to Hevy again.')
-      }
-      if(response.status===409) return fail('Another change is in progress. Try again shortly.')
-      if(response.status===429) return fail('Hevy rate limit reached. Try again later.')
-      if(response.status===403) return fail('Hevy denied access. Check exercise permissions and link again.')
-      if(!response.ok){
-        const data=await response.json().catch(()=>null)
+      let cursor=0,added=0,checked=0
+      do{
+        const response=await accountFetch('/api/demos/sync'+(cursor?'?cursor='+cursor:''),{method:'POST'})
         if(tag!==accountTag) return
-        return fail(data?.error==='catalogue'?'Couldn’t load your Hevy exercise library. Try again later.':
-          'Couldn’t finish syncing (HTTP '+response.status+'). Retry to add missing notes.')
-      }
-      const {added,checked}=await response.json()
+        if(response.status===401){
+          endSession('Session ended. Sign in again to reconnect.')
+          return showHevyError('Demo sync stopped. Sign in to Hevy again.')
+        }
+        if(response.status===409) return fail('Another change is in progress. Try again shortly.')
+        if(response.status===429) return fail('Hevy rate limit reached. Try again later.')
+        if(response.status===403) return fail('Hevy denied access. Check exercise permissions and link again.')
+        if(!response.ok){
+          const data=await response.json().catch(()=>null)
+          if(tag!==accountTag) return
+          return fail(data?.error==='catalogue'?'Couldn’t load your Hevy exercise library. Try again later.':
+            'Couldn’t finish syncing (HTTP '+response.status+'). Retry to add missing notes.')
+        }
+        const page=await response.json()
+        added+=page.added
+        checked+=page.checked
+        cursor=page.next
+      }while(cursor && tag===accountTag)
       if(tag!==accountTag) return
       if(added) showHevySuccess(added+(added===1?' demo note':' demo notes')+' added in Hevy.')
       message.textContent=checked?
@@ -165,7 +171,7 @@
       event.preventDefault()
       el('link-error').textContent=configured?'':offline || configured===undefined?
         'Start the local server and open http://localhost:3000 to link Hevy.':
-        'Configure OAuth in .env and restart the server.'
+        location.protocol==='https:'?'Hevy linking is unavailable on this site.':'Configure OAuth in .env and restart the server.'
       el('authorize').querySelector('.primary').disabled=!configured
       showDialog(link)
     }
