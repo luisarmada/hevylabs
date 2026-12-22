@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hevy Skilltree</title>
 <!-- 32px export of skilltree.svg for browser tabs -->
-<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAD6UlEQVR4AbRWW0gUYRQ+M203SCy1xMuDhWs99JRRFFREhUIWRUS9pKXUZpRg0GMlJtWTQlYqkZJJ14eiC1iQ0gWlB4OovCNeCc3bal7Ky/R/M/v/M7uO46zasmf+83/nnO/7dmdndmTyeUUnN2xxptTmx6TU1bF1zJlSp8wtasc8XPng9pEjLwNOJixJkxVEkkshimGrg+b8khweLhe4oWGkFAacyfWlxITpv78kl6alCakGVFeSEqdB3sdlS2WKDFnoDdrYYQazpq1MS9VkRVk7L5KL5V5vENw6E05fcqOp7PpqdU0/GOLVY7ZBj3EGHOCa2iu5oC1L0kSSbxHOC9MjaM+GZaIELHVvEF1JDBWYb5J5LJTQg15eAwe4jBivQVuWSNrJAb6ejA+iqNBFfEvVrX9EfmR7IK2PWiL2PAF2dEcg33rNgAucouhJoC0rpKzx7MWyee1SkZ/IbqcDmS1U/K5fYLHRep2DRgy9mMEsrxs5OQZtmUiah0uNZvmSHMzA1NnPdSMCLDofSVXsh5i4a7nAqhr1OgeNGHoxg1leN3JyDKupgTulvdTc+Rd1NQLYpagm7PDovZu+N4+yzPsN7PEHtwCNM+ACpygaElMDv0cmKTmngz79GBatk5NEea976dL9ToH5JheLO9Ue9PIaOMAFTo4ZV1MDaGjvHqOMEl2sum2Ucp51o2QZ6Klp06+ay4wDXNMNTWsAA+4h9rGRsAgOsP9bXRm4gE1ob/fQhJZMc7Q2MDxB3H1YkIOyT4XRuf3BlpGbGk6rlmtmce4HhvUPYebB0gAGcN6xIhI2BViKw1xcrH73vP2qF2OWMaOBpx/dXjchSzZDsehtHz2vHDAg5umMBjCW9bCLDl9tJay5L3oIUVmjXyEV1cMqBjzzQRcdymqla09+YXTGsGUALF+bRtVvAiIIiAJHVDAzwBAlZf30zeQ+gT6zsG3AbHg+sFkZiI8NoKTd+q35OMuBzcaQ3wYgdCM1jEICtUsNosiBoYa9P+G3gbP7ggQ/bq+D7LbNAWONYzOtfhkIXeGgmMjFKmdHzxjFpjXSRhbIAaKGHuR2gxlQxu02z3+fMi6zx6Imu8SdfeNU36790UQEL1QfVvHAihwcqKEHuZ2ANh7Jyu00856bL/XbK4QRZjWOWa3skaxcVpQF96yafGulVYOUlvdTfBOo45MDQw17uwFtubHQWUmkFNgdQh+EEjJaaNuFJjWQA0PNfigF0GY/QqKGu+tOkyK9sT+sdeJ8I7SdH0empWqyEdUAW6mhMCbe328Cc/6HUqBpaZPCALZwpSjyVhiRiOrZOudLFBwergJwQwNaPP4BAAD///plfIoAAAAGSURBVAMAXN26oHoUmM0AAAAASUVORK5CYII=">
+<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAE0klEQVR4AbxXCWxURRj+3tt2S1voRU97Et0Wu6BRIxFIpaKGRAgJCV6IR0qFakVEbVSsV4hpNIaoHGmTmqZ4pWKIR6qJWd0KhtiQqFVpepjShrRugdJud5el226f/z+vb7N9fbvsWmAz82bmm5n/+968+f+ZlaH7FVd2V1u2ddktFd1Oy7Zu5YpkYavLzrZ1dAgIoM4yIjulKDgASOWQkIQr9RO2pHK2zRzMpZkWAhigThuBpZSvdiplLuZkIiGAgHpqmClfq2Se4YRMSqqJddabyxLw1Po0NDybi09q8tH0fB72bc/Baw9nYuvaFCQlCN00bV6plLllRVE2683sfSwLuzel466bErGiJB6rSxOwYcUiPHp3Cl7fkokT+67H249nYWH8/IQwtwxFujVYgIle/9XmYRRX9uC2nf9gWVUvKt8fRNufnsAwc4yE+8uScbS2AIWZsQE86gpxy/rd7p9WAnZc3mn4phQc+9uD7R8OYsMbAzjt8AX6i7LM+OylfOSkxQSwqCoSkuRoJvQMTuCBujOzRGQkx6BhZy545aKxpY2NSgBPcnr8aLaNcTWQl+bH4aE1yYF2NJWIBBRkxOKJe1PRuEv1Cv7+epLKdamQyHv0+OXaYQWsWZ6I7/cWwVa3BHsezMCd1GavsBbGzbGbmx4La+GCOfjlgJACyqyJIg5M+RU0/TCK/d+M4LuTLngnpkPaXLk0IWRfqA5DAYvIv997Mhu/nPJg41sDqPvinBDwXMO/WP1iH77+ddzQXs3mdLxTkR1VoDIUwEudutAEe4cHFDJnkbnJNWsaHfi23TUL1xqbViXhyJ4CZKdG5pqGAvIWq8EllgKOZlhf1h4ehvOiXw+L9pJsMz6n+MAuKoAwD0MBPvruPOd2SzwXhpn3wmGdOwYP5E3ZtDsX8ebwrmEooJcCDhsrp7MgOcHEVcP8qX1MRErDTgKL8+Lw5tYsqoVOhgJO9njh9SngT1BB/h1q+gWXHz/+4Q7VLXDeEytvDO0dhgImJpWA4R33pYU9cE47JgURPx5594w4xPgg4/z0wSGGwadrjMn4UxgK4FkHyO8n6SBqto1i1O1nyDAHH15OjxojtpSnIJ+ip+13N+pbL4AjKQc1IwMhBfQ5fFj1Qh/qWs5h/KJq2MiA5m4shOesvTmRvnsmWl4pAMeTQ60jGKMXWE/3CaP5IQXwYD54uAyXlxep4bej7xI4amrhOD3JBP7+l2gvtVIELbMa74OwAsIRc5/lOjP4JOS6Fpgco1PcFLkg0yzK9i4vkhNNMIoL8xLAG5QZ+OJy9IQanu0dbvAmZnzgrI8L9M+Ui2lVBBD0oCsZ1JlBYCTVZbT0G+9Q/zp88NX5wCF1ftyP6kNDOHLciZafncLU0IjqKTF03ROA9lAwLkNSftPakZYcnPZX5YjhHDM+/mlM1LXHsb884HslX+cY4xXiM8Xl1XkTccuSJH3Jg6LJt9ywAO3dXtjporqrfmjOgaW3xeTravsxcFZdCa2fueWexpKDBHRSjjjxDfnlJgd20EWVlzySif3D6n4IGtvJ3DIDkoQqKueMIOxqJd8MJ4QAUnKcgHuILaqVoPH/J3UyF3PyZCGAKwz0flRipc5nAKUNtEMZn28W84UtpY1tMwdzCRzAfwAAAP//qjdCJgAAAAZJREFUAwBvidWMI4JSZQAAAABJRU5ErkJggg==">
 <script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="routine.css">
 <link rel="stylesheet" href="routine-save.css">
 <link rel="stylesheet" href="account.css">
 <script defer src="skills.js"></script>
+<script defer src="demos.js"></script>
 <script defer src="history.js"></script><script defer src="motion.js"></script><script defer src="routine.js"></script><script defer src="app.js"></script>
 <script defer src="routine-save.js"></script>
 <script defer src="auth.js"></script>
@@ -19,6 +20,7 @@
 <body>
 
 <main id="map" tabindex="0" aria-label="Hevy Skilltree. Drag or use arrow keys to pan. Pinch or scroll to zoom.">
+<div id="map-grid" aria-hidden="true"></div>
 <div id="world">
 <svg id="edges" aria-hidden="true"></svg>
 <div id="hub"><strong id="count"></strong>Achieved</div>
@@ -133,6 +135,7 @@
     </div>
     <p id="reset-message" role="status"></p>
     <div class="account-links"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
+      <button id="sync-demos" type="button" hidden title="Add missing form cues and YouTube links to linked custom exercises in Hevy">Sync demo notes</button>
       <button id="manage" type="button" hidden>Manage data</button>
     </div>
   </div>
@@ -170,11 +173,11 @@
     <dt>Read workouts</dt>
     <dd>Compare all-time bests with prerequisites and suggest exercises. Daily auto-marking starts by default.</dd>
     <dt>Manage routines and folders</dt>
-    <dd>Find, create or replace the Recommended Routine when you confirm. Skilltree doesn’t edit folders.</dd>
+    <dd>Find, create or replace the Recommended Routine when you confirm. Skilltree creates or reuses the Hevy Skilltree folder.</dd>
     <dt>Manage exercises</dt>
-    <dd>Load exercise images and create custom exercises only when you confirm. Skilltree adds the warm-up drills as a note inside the saved routine.</dd>
+    <dd>Load exercise images and create custom exercises when you select Create in Hevy. Each exercise includes a description and a YouTube demo. Built-in exercises get notes only in the saved routine.</dd>
   </dl>
-  <p>Hevy sends your account and training data to Skilltree on this device. Images load from Hevy’s image hosts.</p>
+  <p>Hevy sends account and training data to this device. Skilltree encrypts your sign-in for up to 30 days and daily results for up to 48 hours. Images load from Hevy’s image hosts. Sign out on shared devices.</p>
   <p>Ages 16+ · <a href="privacy.html" target="_blank" rel="noopener">Privacy &amp; disconnection ↗</a></p>
   <p>Continue if you agree to these uses. Decline in Hevy if you see extra permissions.</p>
   <p id="link-error" role="status"></p>
@@ -194,4 +197,11 @@
     <button class="danger" type="submit">Disconnect &amp; delete</button>
   </form>
 </dialog>
+<div id="hevy-notice" popover="manual" role="status" aria-atomic="true">
+  <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20">
+    <circle cx="10" cy="10" r="10" fill="currentColor"/>
+    <path d="m5.5 10 3 3 6-6" fill="none" stroke="var(--notice-bg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <span></span>
+</div>
 </body></html>

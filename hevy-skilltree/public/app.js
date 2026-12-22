@@ -1,5 +1,24 @@
 const el = id => document.getElementById(id)
 const map = el('map'), popup = el('popup')
+let hevyNoticeTimer
+function showHevySuccess(message){showHevyNotice(message,false)}
+function showHevyError(message){showHevyNotice(message,true)}
+function showHevyNotice(message,error){
+  const notice=el('hevy-notice')
+  clearTimeout(hevyNoticeTimer)
+  notice.classList.toggle('error',error)
+  notice.setAttribute('role',error?'alert':'status')
+  notice.querySelector('path').setAttribute('d',error?'M7 7l6 6M13 7l-6 6':'m5.5 10 3 3 6-6')
+  // Keep the announcement inside the active modal's accessibility tree.
+  const host=document.querySelector('dialog:modal') || document.body
+  if(notice.parentElement!==host) host.append(notice)
+  if(!notice.matches(':popover-open')) notice.showPopover()
+  notice.querySelector('span').textContent=message
+  hevyNoticeTimer=setTimeout(()=>{
+    notice.hidePopover()
+    notice.querySelector('span').textContent=''
+  },error?8000:4000)
+}
 // Each pair of limbs fans outward from one of six anchors.
 const layout = {
   'Vertical pull': [[-180,-219],[-139,-484],[-452,-362],[-201,-719],[-751,-529],[-224,-978],[-762,-880],[0,-1206],[-1223,-1178],[-454,-938],[-476,-676],[-1031,-936],[-849,-1229],[-218,-1478],[129,-1482]],
@@ -55,7 +74,7 @@ function setExerciseImages(images){
   exerciseImages=new Map(Object.entries(images))
   paintImages()
   if(!el('builder').hidden) paintImages(el('builder'))
-  if(popup.open) paintImages(popup)
+  for(const list of document.querySelectorAll('dialog[open] .substitute-options')) paintImages(list)
 }
 const size = Object.values(routes).flat().length
 const sessions = new Map()
@@ -202,17 +221,57 @@ function categoryLayout(branch) {
   return points
 }
 let positions
+let fitView
+const clampZoom=value=>Math.max(fitView.scale,Math.min(2,value))
 let x=0, y=0, scale=1
+const mapGrid=el('map-grid')
+let gridStep=0
 function move() {
   el('world').style.transform = `translate(${x}px,${y}px) scale(${scale})`
-  const step = 24 * scale * 2 ** Math.max(0, Math.ceil(Math.log2(.65 / scale)))
-  map.style.backgroundSize = `${step}px ${step}px`
-  map.style.backgroundPosition = `calc(50% + ${x}px) calc(50% + ${y}px)`
-  el('zoom').textContent = Math.round(scale*100)+'%'
+  // Pan the two layers with transforms. Only a zoom changes the grid spacing or label.
+  const step=Math.round(24 * scale * 2 ** Math.max(0, Math.ceil(Math.log2(.65 / scale))))
+  if(step!==gridStep){
+    gridStep=step
+    mapGrid.style.backgroundSize=`${step}px ${step}px`
+  }
+  mapGrid.style.transform=`translate(${x%step}px,${y%step}px)`
+  const label=Math.round(scale*100)+'%'
+  if(el('zoom').textContent!==label) el('zoom').textContent=label
 }
+// Measure only when the view or viewport changes, never on each wheel or pinch event.
+function measureFit(){
+  const nodes=Array.from(el('nodes').children)
+  const xs=nodes.map(n=>n.offsetLeft), ys=nodes.map(n=>n.offsetTop)
+  const halfWidth=Math.max(50,...nodes.map(n=>n.querySelector('.caption').offsetWidth/2))
+  const left=Math.min(...xs)-halfWidth, right=Math.max(...xs)+halfWidth
+  const top=Math.min(...ys)-55, bottom=Math.max(...ys)+105
+  const inset=Math.min(innerWidth<=790 ? 120 : 78,map.clientHeight/3)
+  const footer=Math.min(72,map.clientHeight/4)
+  const scale=Math.min(1,Math.max(1,map.clientWidth-24)/(right-left),(map.clientHeight-inset-footer)/(bottom-top))
+  const x=-(left+right)*scale/2
+  const y=(inset-footer-(top+bottom)*scale)/2
+  return {x,y,scale}
+}
+window.addEventListener('resize',()=>{
+  if(map.hidden || !fitView) return
+  fitView=measureFit()
+  if(returnView){
+    if(returnView.scale<fitView.scale) returnView=fitView
+  }else if(scale<fitView.scale){
+    stopFlight()
+    ;({x,y,scale}=fitView)
+    move()
+  }
+})
 function home(fit=false) {
   stopFlight()
   finishArrival()
+  fitView=measureFit()
+  if(fit){
+    ;({x,y,scale}=fitView)
+    move()
+    return
+  }
   if(!radial()){
     const xs=positions.map(p=>p[0]), ys=positions.map(p=>p[1])
     const left=Math.min(...xs)-115, right=Math.max(...xs)+115
@@ -220,22 +279,22 @@ function home(fit=false) {
     const top=innerWidth<=790 ? 120 : 78
     const room=map.clientHeight-top-72
     const full=Math.min((map.clientWidth-20)/(right-left),room/height)
-    scale=Math.max(fit ? .04 : .74, Math.min(1,full))
-    x=fit || full>=.74 ? -(left+right)*scale/2 : 0
+    scale=clampZoom(Math.max(.74, Math.min(1,full)))
+    x=full>=.74 ? -(left+right)*scale/2 : 0
     y=top+52*scale-map.clientHeight/2
     move()
     return
   }
   const [width,height]=simplified() ? [2840,2860] : [4320,3720]
   const full = Math.min((map.clientWidth-24)/width,(map.clientHeight-(map.clientWidth<=880?155:100))/height)
-  scale = Math.max(fit ? .04 : Math.min(.82,(map.clientWidth-12)/760), Math.min(1,full))
-  x=0; y=fit ? -18 : (map.clientWidth<680 ? 38 : -8)
+  scale = clampZoom(Math.max(Math.min(.82,(map.clientWidth-12)/760), Math.min(1,full)))
+  x=0; y=map.clientWidth<680 ? 38 : -8
   move()
 }
 function zoom(factor, cx=0, cy=0) {
   stopFlight()
   finishArrival()
-  const next = Math.max(.04,Math.min(2.4,scale*factor))
+  const next = clampZoom(scale*factor)
   x=cx+(x-cx)*next/scale
   y=cy+(y-cy)*next/scale
   scale=next
@@ -265,6 +324,7 @@ map.onpointerdown=e=>{
   dragged=pointers.size>0
   pointers.set(e.pointerId,e)
   e.target.setPointerCapture(e.pointerId)
+  el('world').classList.toggle('panning',pointers.size===1)
 }
 map.onpointermove=e=>{
   if(!pointers.has(e.pointerId)) return
@@ -277,7 +337,9 @@ map.onpointermove=e=>{
   if(d && r) zoom(r/d,u-map.clientWidth/2,v-map.offsetTop-map.clientHeight/2)
   else move()
 }
-map.onpointerup=map.onpointercancel=e=>pointers.delete(e.pointerId)
+map.onpointerup=map.onpointercancel=map.onlostpointercapture=e=>{
+  if(pointers.delete(e.pointerId)) el('world').classList.toggle('panning',pointers.size===1)
+}
 document.addEventListener('keydown',e=>{
   if(building() || isChart() || document.querySelector('dialog[open]') || e.target.matches('input,select') || e.ctrlKey || e.metaKey || e.altKey) return
   if(e.shiftKey && e.code==='Digit1') home(true)
@@ -506,6 +568,17 @@ el('routine-work').onclick=event=>{
   origin=row.dataset
   inspectRoutineSkill(row.dataset.exercise)
 }
+function demoLink(name){
+  if(typeof exerciseDemos==='undefined') return ''
+  const demo=exerciseDemos[name]
+  if(!demo) return ''
+  const [id,seconds]=demo
+  const duration=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+  return `<a class="exercise-demo" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" aria-label="Watch ${name} demo on YouTube, ${duration} (opens in a new tab)" title="Watch on YouTube in a new tab">
+    <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 11 6 2 11Z" fill="currentColor"/></svg>Demo · ${duration}
+    <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 9.5 9.5 2.5M3.5 2.5h6v6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>`
+}
 function show(branch,i,refresh=false) {
   const [name,level,desc]=routes[branch][i]
   const targets=prerequisites[name]
@@ -515,7 +588,7 @@ function show(branch,i,refresh=false) {
     ${Object.entries(targets).map(([skill,target])=>skillLink(skill,target,true)).join('')}</div><p id="comparison-note"></p>`
   popup.style.setProperty('--color',branches[branch][2])
   el('details').innerHTML=`<small id="skill-state"></small>
-  <h2 id="title">${name}</h2><div class="grade">${meter(level)} ${levels[level-1]}</div><p>${desc}</p>
+  <h2 id="title">${name}</h2><div class="grade">${meter(level)} ${levels[level-1]}${demoLink(name)}</div><p>${desc}</p>
   ${origin.slot?'<div id="routine-substitute"></div>':''}
   <div id="exercise-record" aria-live="polite"></div>
   <h3>Suggested prerequisites</h3>
@@ -582,8 +655,20 @@ function expandLegend(open) {
   el('legend').hidden=!open
   el('layers').setAttribute('aria-expanded',String(open))
 }
-expandLegend(matchMedia('(min-width: 900px) and (min-height: 650px)').matches)
-el('layers').onclick=()=>expandLegend(el('legend').hidden)
+function initialLegendOpen(){
+  try{
+    return !document.cookie.split(';').some(cookie=>cookie.trim()==='skilltree_legend=closed')
+  }catch{return true}
+}
+expandLegend(initialLegendOpen())
+el('layers').onclick=()=>{
+  const open=el('legend').hidden
+  expandLegend(open)
+  try{
+    document.cookie='skilltree_legend='+(open?'open':'closed')+'; Max-Age=31536000; Path=/; SameSite=Lax'+
+      (location.protocol==='https:'?'; Secure':'')
+  }catch{ /* The legend still works when cookies are blocked. */ }
+}
 const find = el('find')
 view.onchange=()=>{
   const previous=captureTree()
@@ -634,7 +719,7 @@ function locate() {
     if(!name(match).includes(query)) match.click()
     return
   }
-  scale=match.querySelector("em").textContent==="Muscle-up" ? Math.min(.89,(map.clientWidth-16)/690) : 1.1
+  scale=match.querySelector("em").textContent==="Muscle-up" ? clampZoom(Math.min(.89,(map.clientWidth-16)/690)) : 1.1
   x=-match.offsetLeft*scale
   y=-match.offsetTop*scale
   move()

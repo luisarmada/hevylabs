@@ -10,11 +10,13 @@
     out:'',
     cancelled:'Sign-in cancelled.',
     invalid:'Login expired or invalid. Please try again.',
+    storage:'Could not save your session. Check the server storage key and directory permissions.',
     failed:'Token exchange failed. Check your app credentials and try again.',
     setup:'Set up OAuth in .env and restart the server.',
     ok:'Hevy connected.'
   }
   const link=el('link-dialog'),manage=el('data-dialog')
+  const connectionFlag='skilltree:was-connected'
   let deletionPending=false
   for(const button of document.querySelectorAll('[data-dismiss]')){
     button.onclick=()=>button.closest('dialog').close()
@@ -24,8 +26,43 @@
     dialog.showModal()
   }
   el('manage').onclick=()=>showDialog(manage)
+  const sync=el('sync-demos')
+  sync.onclick=async()=>{
+    const tag=accountTag
+    function fail(reason){
+      message.textContent=reason
+      showHevyError('Demo notes · '+reason)
+    }
+    sync.disabled=true
+    message.textContent='Checking custom exercise notes…'
+    try{
+      const response=await accountFetch('/api/demos/sync',{method:'POST'})
+      if(tag!==accountTag) return
+      if(response.status===401){
+        endSession('Session ended. Sign in again to reconnect.')
+        return showHevyError('Demo sync stopped. Sign in to Hevy again.')
+      }
+      if(response.status===409) return fail('Another change is in progress. Try again shortly.')
+      if(response.status===429) return fail('Hevy rate limit reached. Try again later.')
+      if(response.status===403) return fail('Hevy denied access. Check exercise permissions and link again.')
+      if(!response.ok){
+        const data=await response.json().catch(()=>null)
+        if(tag!==accountTag) return
+        return fail(data?.error==='catalogue'?'Couldn’t load your Hevy exercise library. Try again later.':
+          'Couldn’t finish syncing (HTTP '+response.status+'). Retry to add missing notes.')
+      }
+      const {added,checked}=await response.json()
+      if(tag!==accountTag) return
+      if(added) showHevySuccess(added+(added===1?' demo note':' demo notes')+' added in Hevy.')
+      message.textContent=checked?
+        checked+' checked · '+added+' notes added in Hevy.':'No linked custom exercises.'
+    }catch{
+      if(tag===accountTag) fail('No confirmation received. Check your connection and retry to add missing notes.')
+    }finally{sync.disabled=false}
+  }
   const channel=!offline && window.BroadcastChannel?new BroadcastChannel('skilltree-auth'):null
   function endSession(note,erase=false){
+    try{sessionStorage.removeItem(connectionFlag)}catch{}
     if(erase && autoKey){
       try{localStorage.removeItem(autoKey)}catch{storageWarning()}
     }
@@ -79,6 +116,7 @@
     }
   }
   function display({configured,connected,username,historySkills,account,daily,tag},note){
+    sync.hidden=!connected || !account || !tag
     el('manage').hidden=!connected
     hevyRoutine.setSession(connected && !!account && !!tag)
     // Discard pre-migration snapshots. Preserve the current user's manual settings.
@@ -147,20 +185,21 @@
       let note=Object.hasOwn(feedback,result)?feedback[result]:null
       // Remember only that this tab was connected, never any account or token data.
       try{
-        const key='skilltree:was-connected'
-        if(session.connected) sessionStorage.setItem(key,'1')
+        if(session.connected) sessionStorage.setItem(connectionFlag,'1')
         else{
-          if(note===null && sessionStorage.getItem(key)){
+          if(note===null && sessionStorage.getItem(connectionFlag)){
             note='Session ended. Log in again to see images and history.'
             if(!menu.matches(':popover-open')) menu.showPopover()
           }
-          sessionStorage.removeItem(key)
+          sessionStorage.removeItem(connectionFlag)
         }
       }catch{} // Storage is optional.
       display(session,note)
-    }catch{display({},'')}
+    }catch{display({configured:true},'Could not verify the connection. Refresh to retry.')}
   }
-  window.addEventListener('hevy-expired',()=>endSession('Session ended. Sign in again to reconnect.'))
+  window.addEventListener('hevy-expired',()=>{
+    if(accountTag && !deletionPending) endSession('Session ended. Sign in again to reconnect.')
+  })
   let checking=false
   async function verify(){
     if(!accountTag || document.hidden || checking) return

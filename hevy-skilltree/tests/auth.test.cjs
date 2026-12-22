@@ -41,6 +41,91 @@ async function fixture(t,request,configured=true,linkDirectory=tempLinks(t)){
   }
   return {call,login}
 }
+test('HTTP saves recover partial writes and keep the same routine across a restart',async t=>{
+  const dir=tempLinks(t)
+  const {historyTemplates}=require('../history.cjs')
+  const items=Array.from(historyTemplates.values(),({id})=>({id,is_custom:false}))
+  items.push({id:'79EF4E4F',type:'duration',is_custom:false})
+  const folders=[],pins=[],writes=[]
+  let stored,failNote=true,failUpdate=true
+  const request=async(url,opts)=>{
+    if(url.endsWith('/token')) return Response.json({access_token:'token',refresh_token:'refresh',expires_in:3600,user_id:'account'})
+    const {pathname,searchParams}=new URL(url)
+    const path=pathname.slice(3)
+    const data=opts.body&&JSON.parse(opts.body)
+    if(data) writes.push([opts.method,path])
+    // Simulate missing thumbnails and a failed image lookup on reconnect.
+    if(path.startsWith('/exercise_templates/')) return new Response(null,{status:502})
+    if(path==='/exercise_templates'){
+      if(!data) return Response.json({page_count:1,exercise_templates:items})
+      const item={id:'custom',is_custom:true,title:data.exercise.title,type:'duration'}
+      items.push(item)
+      return new Response(null,{status:204})
+    }
+    if(path==='/routine_folders'){
+      if(!data) return Response.json({page_count:1,routine_folders:folders})
+      folders.push({...data.routine_folder,id:21})
+      return Response.json(folders[0],{status:201})
+    }
+    if(path==='/pinned_notes'){
+      if(!data) return Response.json({page_count:1,pinned_notes:pins.filter(n=>n.exercise_template_id===searchParams.get('exercise_template_id'))})
+      pins.push(data.pinned_note)
+      if(failNote){failNote=false;return Response.json({error:'unavailable'},{status:502})}
+      return Response.json(data.pinned_note,{status:201})
+    }
+    if(path==='/routines'||path==='/routines/rr'){
+      if(!data) return Response.json(path==='/routines'?{page_count:1,routines:stored?[stored]:[]}:{routine:stored})
+      if(opts.method==='PUT' && failUpdate){failUpdate=false;return Response.json({error:'Invalid request body'},{status:400})}
+      stored={...data.routine,id:'rr'}
+      return Response.json({routine:stored},{status:opts.method==='POST'?201:200})
+    }
+    throw Error('Unexpected endpoint '+path)
+  }
+  async function connect(){
+    const {call,login}=await fixture(t,request,true,dir)
+    const {callback,cookie}=await login()
+    const sid=(await call(callback+'&code=test',cookie)).cookie.split(';')[0]
+    const {tag}=JSON.parse((await call('/api/session',sid)).body)
+    return (action,data)=>call('/api/routine/'+action,sid,'POST',undefined,tag,JSON.stringify(data))
+  }
+  let post=await connect()
+  const names=['Pull-up','Pistol squat','Pike hold','Glute bridge','Inverted row','Push-up','Knee raise','Side plank','Hyperextension']
+  async function review(){
+    const res=await post('preview',{names})
+    assert.equal(res.status,200)
+    return JSON.parse(res.body)
+  }
+  const commit=({token})=>post('save',{token,choices:names,confirm:true,confirmExercises:true})
+  const initial=await review()
+  assert.equal(writes.length,0)
+  assert.equal(initial.rows[2].kind,'create')
+  const partial=await commit(initial)
+  assert.equal(partial.status,502)
+  assert.equal(JSON.parse(partial.body).error,'notes')
+  assert.equal(stored,undefined)
+  const retry=await review()
+  assert.equal(retry.rows[2].kind,'linked')
+  const double=await Promise.all([commit(retry),commit(retry)])
+  assert.deepEqual(double.map(r=>r.status).sort(),[200,409])
+  assert.equal(stored.notes,retry.notes)
+  assert.match(stored.notes,/\n\nWarm-up .*\n/)
+  assert.match(stored.notes,/\n\nWhen to progress\n• Strength/)
+  assert.equal(stored.folder_id,21)
+  assert.equal(stored.exercises[3].exercise_template_id,'custom')
+  post=await connect()
+  names[0]='Chin-up'
+  const update=await review()
+  assert.equal(update.update,true)
+  assert.equal(update.rows[2].kind,'linked')
+  assert.equal((await commit(update)).status,400)
+  assert.equal(stored.exercises[1].exercise_template_id,historyTemplates.get('Pull-up').id)
+  assert.equal((await commit(await review())).status,200)
+  assert.equal(stored.exercises[1].exercise_template_id,historyTemplates.get('Chin-up').id)
+  assert.equal(stored.notes,initial.notes)
+  assert.deepEqual(writes,[['POST','/exercise_templates'],['POST','/routine_folders'],['POST','/pinned_notes'],
+    ['POST','/routines'],['PUT','/routines/rr'],['PUT','/routines/rr']])
+})
+
 test('static allowlist, setup and same-origin guards',async t=>{
   const {call}=await fixture(t,null,false)
   assert.equal((await call('/')).status,200)
@@ -113,9 +198,15 @@ test('authenticated history exposes only the summary and ignores image aliases',
 test('custom exercises require confirmation, avoid duplicates and restore confirmed links by account and template ID',async t=>{
   const catalogue=[]
   const directory=tempLinks(t)
+  const pins=[]
   let userId='one'
   const request=async(url,options)=>{
     if(url.endsWith('/token')) return Response.json({access_token:'abc',refresh_token:'def',expires_in:3600,username:'sam',user_id:userId})
+    if(url.includes('/pinned_notes?')) return Response.json({page_count:1,pinned_notes:pins})
+    if(url.endsWith('/pinned_notes')){
+      pins.push(JSON.parse(options.body).pinned_note)
+      return Response.json(pins.at(-1))
+    }
     if(url.includes('/exercise_history/custom-id?')) return Response.json({exercise_history:[]})
     if(options.method==='POST'){
       assert.equal(url,'https://api.hevyapp.com/v1/exercise_templates')
@@ -145,6 +236,13 @@ test('custom exercises require confirmation, avoid duplicates and restore confir
   assert.equal(JSON.parse((await call(path,session)).body).existing,false)
   assert.equal(catalogue.length,0)
   assert.equal((await post(path)).status,200)
+  assert.equal(pins.length,1)
+  assert.equal(pins[0].exercise_template_id,'custom-id')
+  const tag=JSON.parse((await call('/api/session',session)).body).tag
+  const sync=()=>call('/api/demos/sync',session,'POST',undefined,tag)
+  assert.deepEqual(JSON.parse((await sync()).body),{checked:1,added:0})
+  pins.length=0
+  assert.deepEqual(JSON.parse((await sync()).body),{checked:1,added:1})
   assert.equal(JSON.parse((await call(history,session)).body)['All time'].unit,'s')
   await call('/auth/logout',session,'POST')
   ;({call,login}=await fixture(t,request,true,directory))
@@ -206,10 +304,13 @@ test('notice, privacy, session-bound deletion, account isolation and revocation'
   assert.equal((await session(other)).connected,true)
   assert.equal(fs.readdirSync(dir).length,1)
   user='first'
-  assert.equal((await session(await connect())).daily,null)
+  const fresh=await connect()
+  assert.equal((await session(fresh)).daily,null)
   revoked=true
   assert.equal((await call('/api/check',other,'POST')).status,401)
   assert.equal((await session(other)).connected,false)
+  assert.equal(fs.readdirSync(dir).length,1)
+  assert.equal((await call('/api/check',fresh,'POST')).status,401)
   assert.equal(fs.readdirSync(dir).length,0)
 })
 test('temporary provider failure leaves the connection intact and a 429 pauses requests',async t=>{
@@ -236,7 +337,7 @@ test('expired links are removed and unrelated files are untouched',t=>{
   store.save('Pike hold','example')
   const file=path.join(directory,store.key+'.json')
   assert.equal(store.read().get('Pike hold'),'example')
-  const old=new Date(Date.now()-8*86400000)
+  const old=new Date(Date.now()-31*86400000)
   fs.utimesSync(file,old,old)
   const keep=path.join(directory,'unrelated.json')
   fs.writeFileSync(keep,'{}')
@@ -250,4 +351,104 @@ test('login attempts are limited and the private storage path is never served',a
   for(let i=0;i<20;i++)assert.equal((await call('/auth/login','','POST')).status,303)
   assert.equal((await call('/auth/login','','POST')).status,429)
   assert.equal((await call('/.skilltree-links/example.json')).status,404)
+})
+test('encrypted login and daily checks survive restarts, refresh once and sign out durably',async t=>{
+  const dir=tempLinks(t)
+  let refreshes=0,probes=0,status=200
+  const request=async(url,options)=>{
+    if(url.endsWith('/token')){
+      if(options.body.get('grant_type')==='refresh_token'){
+        assert.equal(options.body.get('refresh_token'),'private-refresh')
+        refreshes++
+        return Response.json({access_token:'new-token',refresh_token:'new-refresh',expires_in:3600})
+      }
+      return Response.json({user_id:'account-private',username:'private-name',access_token:'private-token',refresh_token:'private-refresh',expires_in:15})
+    }
+    assert.equal(options.headers.Authorization,'Bearer new-token')
+    if(url.includes('/workouts/events?')) return Response.json({page:1,page_count:0,events:[]})
+    assert.ok(url.endsWith('/exercise_templates/1B2B1E7C'))
+    probes++
+    return new Response(null,{status})
+  }
+  const initial=await fixture(t,request,true,dir)
+  const start=await initial.login()
+  const response=await initial.call(start.callback+'&code=demo',start.cookie)
+  assert.match(response.cookie,/Max-Age=2592000; HttpOnly/)
+  const cookie=response.cookie.split(';')[0]
+  const state=async api=>JSON.parse((await api.call('/api/session',cookie)).body)
+  const {tag}=await state(initial)
+  const result=await initial.call('/api/daily',cookie,'POST',undefined,tag,JSON.stringify({
+    started:Date.now(),targets:[10,5,3,1,30,15,10,5],qualified:['Pull-up']
+  }))
+  assert.equal(result.status,200)
+  const file=require('node:path').join(dir,fs.readdirSync(dir)[0])
+  const disk=fs.readFileSync(file,'utf8')
+  for(const value of ['private-name','account-private','private-token','private-refresh','Pull-up',cookie.split('=')[1]]) assert.ok(!disk.includes(value))
+  const restarted=await fixture(t,request,true,dir)
+  const states=await Promise.all([state(restarted),state(restarted)])
+  for(const data of states){
+    assert.equal(data.connected,true)
+    assert.equal(data.tag,tag)
+    assert.deepEqual(data.daily.qualified,['Pull-up'])
+    assert.ok(!JSON.stringify(data).includes('new-token'))
+  }
+  assert.equal(probes,1)
+  assert.equal(refreshes,1)
+  const check=await restarted.call('/api/daily/changes?checkedAt='+states[0].daily.checkedAt,cookie,'GET',undefined,tag)
+  assert.deepEqual(JSON.parse(check.body),{names:[]})
+  const again=await fixture(t,request,true,dir)
+  status=503
+  assert.equal((await again.call('/api/session',cookie)).status,503)
+  status=200
+  assert.equal((await state(again)).connected,true)
+  assert.equal(refreshes,1)
+  await again.call('/auth/logout',cookie,'POST')
+  assert.equal((await state(await fixture(t,request,true,dir))).connected,false)
+})
+
+test('revocation during restore removes all persistent sessions before returning cached results',async t=>{
+  const dir=tempLinks(t)
+  let revoked=false
+  const request=async()=>revoked?Response.json({error:'invalid_grant'},{status:401}):
+    Response.json({user_id:'one',access_token:'old',refresh_token:'r',expires_in:3600})
+  const api=await fixture(t,request,true,dir)
+  const cookies=[]
+  for(let i=0;i<2;i++){
+    const {callback,cookie}=await api.login()
+    cookies.push((await api.call(callback+'&code=ok',cookie)).cookie.split(';')[0])
+  }
+  revoked=true
+  const restored=await fixture(t,request,true,dir)
+  assert.equal((await restored.call('/api/session',cookies[0])).status,401)
+  assert.equal(JSON.parse((await restored.call('/api/session',cookies[1])).body).connected,false)
+  assert.deepEqual(fs.readdirSync(dir),[])
+})
+
+test('incremental checks isolate new movements and rescan edits, deletions or incomplete responses',async()=>{
+  const {changedExercises}=require('../workout-changes.cjs')
+  const {historyTemplates}=require('../history.cjs')
+  const session={custom:new Map([['Pike hold',{id:'custom'}]])}
+  const snapshot={since:10000,templates:Object.fromEntries([...historyTemplates].map(([name,item])=>[name,String(item.id)]))}
+  const run=(events,count=1)=>changedExercises(snapshot,session,async()=>Response.json({page:1,page_count:count,events}))
+  const time='2026-01-01T00:00:00Z'
+  const workout={created_at:time,updated_at:time,exercises:[{exercise_template_id:historyTemplates.get('Pull-up').id}]}
+  assert.deepEqual(await run([]),['Pike hold'])
+  assert.deepEqual(await run([{type:'updated',workout}]),['Pike hold','Pull-up'])
+  assert.equal(await run([{type:'updated',workout:{...workout,updated_at:'2026-01-02T00:00:00Z'}}]),null)
+  assert.equal(await run([{type:'deleted'}]),null)
+  assert.equal(await run([],2),null)
+  assert.equal(await run([{type:'updated',workout:{}}]),null)
+})
+
+test('only active sessions restore and expired daily records are purged independently',t=>{
+  const {linkStore,purgeExpired}=require('../custom-links.cjs')
+  const dir=tempLinks(t)
+  const store=linkStore(dir,{userId:'u'},'test')
+  store.saveSession('current',{until:Date.now()+60000})
+  store.saveSession('old',{until:Date.now()-1})
+  store.saveDaily({checkedAt:Date.now()-49*3600000,qualified:['Pull-up']})
+  const restored=[]
+  purgeExpired(dir,'test',key=>restored.push(key))
+  assert.deepEqual(restored,['current'])
+  assert.equal(store.daily(),null)
 })

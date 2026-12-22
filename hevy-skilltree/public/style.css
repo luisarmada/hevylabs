@@ -1,13 +1,32 @@
 :root{color-scheme:light;--panel:white;--canvas:#fcfcfd;--ink:#162133;--muted:#526176;--line:#e5e6eb;--grid:#e1e4eb;--hover:#f1f4f8;--band:#f4f6fa;--active:#e8edf8;--blue:#365884;--ring:#dce6f2;--track:#406c69;--success:#f2fbf6;--green:#196447;--meter:#53657b;}
 :root[data-theme="dark"]{color-scheme:dark;--panel:#1b222e;--canvas:#10141b;--ink:#edf2fb;--muted:#b0bed1;--line:#343f50;--grid:#2a3443;--hover:#2b374a;--band:#232d3c;--active:#263b58;--blue:#a7cbff;--ring:#39475a;--track:#53c7b1;--success:#15382d;--green:#79e6ad;--meter:#bccde3;}
 *{box-sizing:border-box}
+#hevy-notice{
+  --notice-bg:var(--success);
+  position:fixed;inset:auto 0 calc(24px + env(safe-area-inset-bottom));margin:0 auto;
+  width:max-content;max-width:calc(100vw - 32px);padding:11px 16px;pointer-events:none;
+  color:var(--green);background:var(--notice-bg);border:1px solid color-mix(in srgb,currentColor 30%,transparent);
+  border-radius:12px;box-shadow:0 4px 18px #10281f24;font-size:14px;font-weight:600
+}
+#hevy-notice:popover-open{display:flex;align-items:center;gap:9px}
+#hevy-notice svg{flex:none}
+#hevy-notice.error{--notice-bg:#fff3f2;color:#ab2926;max-width:min(440px,100vw - 32px);overflow-wrap:anywhere}
+[data-theme="dark"] #hevy-notice.error{--notice-bg:#412225;color:#ffaaa5}
+@media(prefers-reduced-motion:no-preference){
+  #hevy-notice:popover-open{animation:hevy-confirm .18s ease-out}
+  @keyframes hevy-confirm{from{opacity:0;transform:translateY(6px)}}
+}
 body{background:var(--canvas);margin:0;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);overflow:hidden}
 button,select{font:inherit;font-weight:500;color:inherit;cursor:pointer;border:0;background:transparent;padding:9px}
 button:hover,select:hover{color:#275d58}
 :focus-visible{outline:3px solid #1686ff;outline-offset:2px}
-#map{position:absolute;inset:0;overflow:clip;touch-action:none;cursor:grab;user-select:none;background:radial-gradient(var(--grid) 1px,transparent 1.35px) var(--canvas)}
+#map{position:absolute;inset:0;overflow:clip;touch-action:none;cursor:grab;user-select:none;background:var(--canvas)}
+/* One extra repeat on each side covers the largest grid step (24px × 2). */
+#map-grid{position:absolute;inset:-60px;pointer-events:none;background:radial-gradient(var(--grid) 1px,transparent 1.35px) center;will-change:transform}
 #map:active,#map:active .node{cursor:grabbing}
 #world{position:absolute;top:50%;left:50%;width:0;height:0;transform-origin:0 0}
+/* Keep the tree composited for pans, but let the browser rasterize at the current zoom when idle. */
+#world.panning{will-change:transform}
 #edges{position:absolute;overflow:visible;pointer-events:none;width:1px;height:1px;fill:none;stroke-width:2.7;stroke-linecap:round}
 #hub,.node{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:var(--panel);box-shadow:0 4px 12px #293c5914}
 #hub{width:122px;height:122px;display:grid;place-content:center;text-align:center;font-weight:500;color:var(--muted);background:linear-gradient(var(--panel),var(--panel)) padding-box,conic-gradient(var(--track) var(--angle),var(--ring) 0) border-box;border:6px solid transparent;outline:6px solid var(--panel)}
@@ -21,7 +40,11 @@ button:hover,select:hover{color:#275d58}
 .caption{position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);background:var(--canvas);padding:2px 6px;white-space:nowrap;border-radius:4px}
 em{display:block;font:500 16px/1.2 "Segoe UI",sans-serif}
 .difficulty{display:block;color:var(--muted);font:400 14px/1.5 "Segoe UI",sans-serif}
-.grade{display:flex;align-items:center;gap:10px;height:16px}
+.grade{display:flex;align-items:center;gap:8px;min-height:16px;flex-wrap:wrap}
+.exercise-demo{display:inline-flex;align-items:center;gap:5px;margin-left:auto;padding:5px 8px;border-radius:6px;color:var(--blue);background:var(--active);font-size:12px;font-weight:600;line-height:1.35;font-variant-numeric:tabular-nums;text-decoration:none}
+.exercise-demo:hover{text-decoration:underline;text-underline-offset:2px}
+.exercise-demo svg{height:11px;width:11px}
+@media(max-width:370px){.grade{gap:5px}.exercise-demo{gap:3px;padding-inline:6px}}
 .meter{display:inline-block;width:44px;height:5px;border-radius:1px;background:var(--ring);mask:repeating-linear-gradient(90deg,black 0 9px,transparent 9px 11px)}
 .meter i{display:block;background:var(--meter);height:100%}
 .grade{color:var(--muted);font-size:13px;margin:6px 0 10px}
@@ -202,16 +225,16 @@ dialog.anchored #close:focus-visible{outline:2px solid #678ab3;outline-offset:-6
 
 /* Milestones stay visible alongside the lower-right achievement badge. */
 .node.landmark::before,#legend .landmark-key::before{
-  content:"★";display:grid;place-items:center;background:#ffdf85;color:#764605;
-  border-radius:50%;line-height:1;font-family:"Segoe UI Symbol",sans-serif;
+  content:"";display:block;border-radius:50%;
+  background:#ffdf85 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='%23764605' d='M10 1 12.9 7 19.6 8 14.8 12.7 15.9 19 10 15.9 4.1 19 5.2 12.7 .4 8 7.1 7Z'/%3E%3C/svg%3E") center/62% 62% no-repeat;
 }
 .node.landmark::before{
   position:absolute;z-index:1;right:-8px;top:-8px;width:27px;height:27px;
-  border:2px solid var(--panel);font-size:18px;box-shadow:0 1px 4px #40270020;
+  border:2px solid var(--panel);box-shadow:0 1px 4px #40270020;
 }
 .landmark em{font-weight:650;text-decoration:underline;text-decoration-color:#dcaa40;text-underline-offset:3px;text-decoration-thickness:2px}
 #legend .landmark-key{border-top:1px solid var(--line);margin-top:5px;padding-top:5px;height:29px}
-#legend .landmark-key::before{width:15px;height:15px;margin:0 -3px;font-size:11px}
+#legend .landmark-key::before{width:15px;height:15px;margin:0 -3px;background-size:72% 72%}
 #details small{flex-wrap:wrap}
 [data-theme=dark] button:hover{color:#92d8cb}
 [data-theme=dark] .tracing button.traced{color:color-mix(in srgb,var(--color) 50%,#fff)}
@@ -289,7 +312,7 @@ summary.history-line::after{content:"";border:solid currentColor;border-width:0 
 #star:before{content:"☆";color:var(--muted)}
 #star:checked{background:#ffdf85;border-color:#dcaa40}
 #star:checked:before,.starred em:after{content:"★";color:#764605}
-.starred em:after{color:#b48017;margin-left:4px;font-size:11px}
+.starred em:after{color:#b48017;margin-left:4px;font-size:11px;display:inline-block;line-height:1;vertical-align:middle}
 [data-theme=dark] .starred em:after{color:#ffdf85}
 #achievement-source{margin-right:auto;font-size:11px;color:var(--muted)}
 #settings{width:min(276px,calc(100vw - 24px))}

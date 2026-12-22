@@ -143,7 +143,8 @@ const routineBuilder=(()=>{
       'Choose changes you’re ready for. Check that you can complete all three sets at the top of the range.':
       'No new progressions yet. Mark a skill achieved or choose a variation directly in your routine.'
     list.replaceChildren()
-    for(const {label,name,to,manual,choices,other} of proposals){
+    for(const proposal of proposals){
+      const {label,name,to,manual,choices,other}=proposal
       const item=document.createElement('label')
       item.innerHTML='<input type="checkbox"><span><small></small><strong></strong></span>'
       const check=item.querySelector('input')
@@ -152,10 +153,12 @@ const routineBuilder=(()=>{
       item.querySelector('strong').textContent=name+' → '+to
       if(choices.length>1){
         item.querySelector('strong').textContent=name+' →'
-        const pick=document.createElement('select')
-        pick.setAttribute('aria-label','Next exercise after '+name)
-        for(const n of choices) pick.add(new Option(n,n))
-        pick.onchange=()=>{check.checked=true}
+        const pick=exercisePicker({available:choices,value:to,label:'Next exercise after '+name,
+          onPick:n=>{
+            proposal.to=n
+            check.checked=true
+            update()
+          }})
         const group=document.createElement('div')
         group.append(item,pick)
         list.append(group)
@@ -171,7 +174,7 @@ const routineBuilder=(()=>{
       if(event.submitter!==apply) return
       proposals.forEach(({label,to},i)=>{
         if(!list.children[i].querySelector('input').checked) return
-        saved[label]=list.children[i].querySelector('select')?.value || to
+        saved[label]=to
         delete overrides[label]
       })
       store(snapshotKey,saved)
@@ -261,13 +264,37 @@ const routineBuilder=(()=>{
       panel.textContent='No substitutes at this level or higher.'
       return
     }
-    const picker=document.createElement('details')
+    const picker=exercisePicker({available,onPick:inspect})
     picker.id='substitute-picker'
-    picker.innerHTML='<summary id="substitute-skill">Substitute exercise</summary><div class="substitute-options"></div>'
+    picker.querySelector('summary').id='substitute-skill'
+    panel.append(picker)
+  }
+  function exercisePicker({available,onPick,value,label,action}){
+    const picker=document.createElement('details')
+    picker.className='exercise-picker'
+    picker.name='routine-substitutes'
+    picker.innerHTML='<summary></summary><div class="substitute-options"></div>'
     const summary=picker.querySelector('summary')
+    function select(name){
+      value=name
+      summary.textContent=action && action.name===name?action.text:name || 'Substitute exercise'
+      if(label) summary.setAttribute('aria-label',label+', '+summary.textContent)
+    }
+    select(value)
+    function choose(name){
+      select(name)
+      picker.open=false
+      summary.focus({preventScroll:true})
+      onPick(name)
+    }
     const list=picker.querySelector('.substitute-options')
     picker.ontoggle=()=>{
-      if(!picker.open) return
+      // In two-column dialogs the options belong below both the title and the trigger.
+      if(!picker.open){
+        if(label) picker.append(list)
+        return
+      }
+      if(label) picker.after(list)
       const done=achievements()
       list.replaceChildren(...available.map(n=>{
         const {level}=skills.get(n)
@@ -278,19 +305,31 @@ const routineBuilder=(()=>{
         button.innerHTML=`<span class="image-slot" aria-hidden="true"></span>
           <span class="substitute-name"></span>
           <span class="substitute-level">${meter(level)}${levels[level-1]}</span>`
+        button.style.setProperty('--color',branches[skillLocations.get(n).path][2])
+        button.setAttribute('aria-pressed',String(n===value))
         button.querySelector('.image-slot').dataset.exercise=n
         button.querySelector('.substitute-name').textContent=n
         if(done.has(n)){
           button.classList.add('done')
           button.setAttribute('aria-label',n+', '+levels[level-1]+', achieved')
         }
-        button.onclick=()=>inspect(n)
+        button.onclick=()=>choose(n)
         return button
       }))
+      if(action){
+        const original=document.createElement('button')
+        original.type='button'
+        original.className='substitute-option original-action'
+        original.textContent=action.text+' · '+action.name
+        original.setAttribute('aria-pressed',String(value===action.name))
+        original.onclick=()=>choose(action.name)
+        list.prepend(original)
+      }
       paintImages(list)
       list.scrollTop=0
+      if(label) picker.parentElement.scrollIntoView({block:'nearest'})
     }
-    picker.onkeydown=event=>{
+    function navigate(event){
       if(!picker.open) return
       if(event.key==='Escape'){
         event.preventDefault()
@@ -305,7 +344,9 @@ const routineBuilder=(()=>{
       event.preventDefault()
       items[Math.max(0,Math.min(items.length-1,next[event.key]))].focus()
     }
-    panel.append(picker)
+    picker.onkeydown=navigate
+    if(label) list.onkeydown=navigate
+    return picker
   }
   function train(name){
     if(!el('routine-work').childElementCount) initialize()
@@ -328,6 +369,6 @@ const routineBuilder=(()=>{
   function selection(){
     return rows(plan(new Set(),overrides,saved)).map(row=>row.name)
   }
-  return {render,plan,train,popupActions,alternatives,warmup,changes,resetAchievements,selection,workFromNames,warmupNote}
+  return {render,plan,train,popupActions,exercisePicker,alternatives,warmup,changes,resetAchievements,selection,workFromNames,warmupNote}
 })()
 if(typeof module!=='undefined') module.exports=routineBuilder

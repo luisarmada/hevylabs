@@ -37,10 +37,20 @@ body:has(#builder:not([hidden])) .toolbar{width:max-content}
 #routine-substitute #apply-substitute{flex:1;color:white;background:#255fc2}
 #routine-substitute>button:hover,#substitute-skill:hover{filter:brightness(1.08)}
 #details #substitute-picker{margin:0;width:100%;min-width:0}
-#substitute-skill{display:flex;align-items:center;justify-content:space-between;list-style:none}
-#substitute-skill::-webkit-details-marker{display:none}
-#substitute-skill:after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);margin-right:3px}
-#substitute-picker[open] summary:after{transform:translateY(2px) rotate(225deg)}
+.exercise-picker{min-width:0;scroll-margin-block:6px 56px}
+.exercise-picker summary{display:flex;align-items:center;justify-content:space-between;gap:6px;list-style:none;cursor:pointer}
+.account-dialog .exercise-picker summary{font-size:12px;padding:7px 8px;background:var(--band);color:var(--ink);border:1px solid var(--line);border-radius:5px}
+.account-dialog .exercise-picker[open] summary{background:var(--active);color:var(--blue)}
+.save-row,#review-list>div{scroll-margin-bottom:56px}
+.account-dialog .substitute-options{grid-column:1/-1;min-width:0;margin:0}
+.account-dialog .exercise-picker:not([open])+.substitute-options{display:none}
+.account-dialog .substitute-option{border-radius:0;background:var(--panel);padding:6px 8px;font-weight:500}
+.account-dialog .substitute-option[aria-pressed=true]{background:var(--active)}
+.account-dialog .original-action{display:block;color:var(--blue);padding:9px;font-weight:600}
+.account-dialog .substitute-option:hover{background:var(--hover);filter:none}
+.exercise-picker summary::-webkit-details-marker{display:none}
+.exercise-picker summary:after{flex:none;content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);margin-right:3px}
+.exercise-picker[open] summary:after{transform:translateY(2px) rotate(225deg)}
 .substitute-options{margin-top:4px;border:1px solid var(--line);border-radius:7px;max-height:min(216px,32dvh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .substitute-option{display:grid;width:100%;grid-template-columns:27px minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 9px;text-align:left;font-size:13px;line-height:1.25;color:var(--ink)}
 .substitute-option+.substitute-option{border-top:1px solid var(--line)}
@@ -55,7 +65,7 @@ body:has(#builder:not([hidden])) .toolbar{width:max-content}
 #train-skill:hover{text-decoration:underline}
 #review-list>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,48%);gap:6px;align-items:center;border-top:1px solid var(--line)}
 #review-list>div label{border:0}
-#review-list select{max-width:100%;min-width:0;background:var(--band);color:var(--ink);border:1px solid var(--line);padding:6px;border-radius:5px;font:inherit}
+#review-list>div{padding:4px 0}
 .routine-identity small{display:block;color:var(--muted);font-size:11px}
 .routine-identity strong{font-size:14px;font-weight:600}
 

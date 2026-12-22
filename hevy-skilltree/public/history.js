@@ -73,37 +73,49 @@ function offerCustom(panel,skill,signal){
       btn.onclick=click
       row.append(btn)
     }
-    if(action!=='preview') button('Cancel',start)
+    if(action==='link') button('Cancel',start)
     button(label,()=>run(action))
   }
-  function start(){show(missingMatch,'+ Create in Hevy','preview')}
+  function start(){show('Includes a description and YouTube demo.','+ Create in Hevy','create')}
+  function fail(message,label,action){
+    showHevyError(skill+' · '+message)
+    if(!signal.aborted) show(message,label,action)
+  }
   async function run(action){
-    const preview=action==='preview'
-    show(preview?'Checking Hevy…':action==='link'?'Linking…':'Creating in Hevy…')
+    show(action==='link'?'Linking…':'Creating in Hevy…')
     try{
-      const response=await accountFetch(url+'&action='+action,preview?{signal}:{method:'POST'})
-      const data=await response.json()
+      const response=await accountFetch(url+'&action='+action,{method:'POST'})
+      const data=await response.json().catch(()=>null) || {}
       if(account!==historySkills) return
       if(response.ok && data.linked){
         account.add(skill)
+        if(data.notePending) return fail('Exercise linked. Couldn’t confirm the demo note. Use Sync demo notes to retry.')
+        showHevySuccess(skill+(action==='link'?' linked to Hevy.':' saved to Hevy.'))
         if(popup.open && shownSkill===skill) fillHistory(skill)
         return
       }
-      if(signal.aborted) return
-      if(response.status===401) return window.dispatchEvent(new Event('hevy-expired'))
-      if(response.status===403) return show(data.error==='limit'?'Hevy custom exercise limit reached.':
-        preview?'Exercise read access required.':'Enable modify-exercise in Hevy and sign in again.')
-      if(data.error==='save-link') return show('Exercise in Hevy. Couldn’t save the link locally.','Retry','preview')
-      if(response.status===409) return show('Name already in use or request pending.','Check again','preview')
-      if(response.status===429) return show('Hevy rate limit reached. Try again later.','Retry','preview')
-      if(!response.ok || !data.exercise) throw Error()
-      const types={duration:'Duration',bodyweight_reps:'Bodyweight reps',bodyweight_assisted_reps:'Assisted reps'}
-      const type=types[data.exercise.exercise_type]
-      const muscle=data.exercise.muscle_group.replaceAll('_',' ')
-      if(data.existing) show('Found in Hevy · '+type,'Link','link')
-      else show('New custom exercise · '+type+' · '+muscle,'Create','create')
-    }catch{
-      if(!signal.aborted) show(preview?'Couldn’t check Hevy.':'Couldn’t confirm. Check Hevy first.','Retry','preview')
+      if(response.status===401){
+        window.dispatchEvent(new Event('hevy-expired'))
+        return showHevyError(skill+' · Session ended. Sign in again and check your Hevy library.')
+      }
+      if(response.status===403) return fail(data.error==='limit'?'Hevy custom exercise limit reached.':
+        'Enable modify-exercise in Hevy and sign in again.')
+      if(data.error==='save-link') return fail('Exercise in Hevy. Couldn’t save the link locally.','Retry','link')
+      if(response.status===409){
+        if(data.error==='busy') return fail('Another change is in progress.','Retry',action)
+        // Check only after a conflict. Linking an existing exercise is a separate choice.
+        const check=await accountFetch(url,{signal})
+        const match=await check.json()
+        if(signal.aborted || account!==historySkills) return
+        if(check.ok && match.existing) return show('This exercise already exists in Hevy.','Link','link')
+        if(check.status===409) return fail('Name already in use. Check your Hevy library.')
+        return fail('Couldn’t confirm a match in Hevy.','Retry',action)
+      }
+      if(response.status===429) return fail('Hevy rate limit reached. Try again later.','Retry',action)
+      if(data.error==='create') return fail('Hevy rejected the exercise (HTTP '+response.status+'). Check your library before retrying.','Retry',action)
+      fail('Couldn’t confirm the exercise in Hevy. Check your library before retrying.','Retry',action)
+    }catch(error){
+      if(account===historySkills && error.name!=='AbortError') fail('Connection interrupted. Check your Hevy library before retrying.','Retry',action)
     }
   }
   start()
@@ -172,12 +184,12 @@ const autoBests=new Map()
 const autoDefaults={reps:[10,5,3,1],s:[30,15,10,5]}
 const offlineAutoKey='skilltree:offline-easier:v1'
 const easierEnabled=()=>autoPrefs.easier && (!autoKey || autoPrefs.enabled)
-let autoKey,autoSync,lastAttempt=0
+let autoKey,autoSync,lastAttempt=0,baseline,completeBests=false
 function sameLocalDay(time,now=Date.now()){
   return new Date(time).toDateString()===new Date(now).toDateString()
 }
 function checkDue(){
-  if(!sameLocalDay(lastAttempt)) syncAchievements()
+  if(!sameLocalDay(lastAttempt)) syncAchievements(true)
 }
 let autoPrefs={enabled:false,...autoDefaults,excluded:[]}
 const validTarget=n=>Number.isInteger(n) && n>0 && n<=9999
@@ -192,8 +204,15 @@ function autoStatus(text){
 }
 function cacheDaily(){
   const daily=autoPrefs.daily
-  const data=daily?{qualified:daily.qualified,targets:[...autoPrefs.reps,...autoPrefs.s]}:null
+  baseline=daily
+  const data=daily?{started:daily.started,qualified:daily.qualified,targets:[...autoPrefs.reps,...autoPrefs.s]}:null
   accountFetch('/api/daily',{method:'POST',body:JSON.stringify(data),keepalive:true})
+    .then(async response=>{
+      if(response.ok && daily){
+        const saved=await response.json()
+        if(saved.checkedAt) daily.checkedAt=saved.checkedAt
+      }
+    })
     .catch(()=>{}) // Optional cache. A miss triggers a fresh check next session.
 }
 function qualifyingNames(){
@@ -257,6 +276,7 @@ function updateAutoControls(){
   el('reset-message').textContent=''
 }
 function setRechecking(busy){
+  for(const input of el('auto-grid').querySelectorAll('input')) input.disabled=busy
   el('auto-refresh').disabled=busy
   el('recheck-label').textContent=busy?'Checking…':'Recheck now'
 }
@@ -264,6 +284,8 @@ function autoSession(account,daily){
   autoSync?.abort()
   autoSync=null
   lastAttempt=0
+  baseline=null
+  completeBests=false
   setRechecking(false)
   autoBests.clear()
   autoKey=historySkills && account?'skilltree:auto:v2:'+account:null
@@ -285,11 +307,14 @@ function autoSession(account,daily){
     input.value=autoPrefs[input.dataset.unit][input.dataset.level]
   }
   autoStatus('')
-  if(autoPrefs.enabled && Array.isArray(daily?.qualified) && sameLocalDay(daily.checkedAt)
+  if(autoPrefs.enabled && Array.isArray(daily?.qualified)
     && JSON.stringify(daily.targets)===JSON.stringify([...autoPrefs.reps,...autoPrefs.s])){
-    autoPrefs.daily=daily
-    lastAttempt=daily.checkedAt
-    showCheckTime(lastAttempt)
+    baseline=daily
+    if(sameLocalDay(daily.checkedAt)){
+      autoPrefs.daily=daily
+      lastAttempt=daily.checkedAt
+      showCheckTime(lastAttempt)
+    }
   }
   updateAutoMarks()
   checkDue()
@@ -298,16 +323,32 @@ function showCheckTime(time){
   const clock=new Date(time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
   autoStatus('Last checked today · '+clock)
 }
-async function syncAchievements(){
+async function syncAchievements(incremental=false){
   if(!autoPrefs.enabled || !autoKey || autoSync || document.hidden) return
   const controller=new AbortController()
   autoSync=controller
   const signal=controller.signal
   lastAttempt=Date.now()
   setRechecking(true)
-  const names=[...historySkills].filter(name=>skillLocations.has(name))
+  const started=lastAttempt
+  let names=[...historySkills].filter(name=>skillLocations.has(name))
+  let retained=[]
+  completeBests=false
   let completed=0,failed=0,problem=''
   try{
+    if(incremental && baseline){
+      autoStatus('Checking for new workouts…')
+      try{
+        const response=await accountFetch('/api/daily/changes?checkedAt='+baseline.checkedAt,{signal})
+        if(response.status===401) return window.dispatchEvent(new Event('hevy-expired'))
+        const changes=response.ok?(await response.json()).names:null
+        if(signal.aborted) return
+        if(Array.isArray(changes)){
+          retained=names.filter(n=>!changes.includes(n))
+          names=names.filter(n=>changes.includes(n))
+        }
+      }catch{if(signal.aborted) return} // Fall back to the full scan.
+    }
     for(const name of names){
       if(signal.aborted) return
       autoStatus(`Checking Hevy · ${completed} / ${names.length}`)
@@ -339,7 +380,10 @@ async function syncAchievements(){
     if(!problem && !failed){
       lastAttempt=Date.now()
 
-      autoPrefs.daily={checkedAt:lastAttempt,qualified:qualifyingNames()}
+      completeBests=!retained.length
+      const qualified=qualifyingNames().filter(n=>names.includes(n))
+      for(const n of retained) if(baseline.qualified.includes(n)) qualified.push(n)
+      autoPrefs.daily={checkedAt:lastAttempt,started,qualified}
       cacheDaily()
       showCheckTime(lastAttempt)
     }else autoStatus(problem || `${failed} checks failed. Retry later.`)
@@ -361,9 +405,10 @@ function initAuto(){
     const {unit,level}=input.dataset
     if(validTarget(input.valueAsNumber)){
       if(autoPrefs[unit][level]===input.valueAsNumber) return
+      baseline=null
       autoPrefs[unit][level]=input.valueAsNumber
       // A restored snapshot has no raw bests to compare with the new target.
-      if(autoPrefs.daily && !autoBests.size){
+      if(autoPrefs.daily && !completeBests){
         delete autoPrefs.daily
         syncAchievements()
       }else if(autoPrefs.daily){
@@ -401,7 +446,7 @@ function initAuto(){
     saveAuto()
     updateAutoMarks()
   }
-  el('auto-refresh').onclick=syncAchievements
+  el('auto-refresh').onclick=()=>syncAchievements()
   setInterval(checkDue,60000)
   document.addEventListener('visibilitychange',checkDue)
 }

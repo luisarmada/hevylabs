@@ -1,10 +1,30 @@
+const {pinDemo,missingContent,skilltreeFolder}=require('./hevy-demos.cjs')
 const {randomUUID}=require('node:crypto')
+const {restoreLinks}=require('./custom-links.cjs')
 const {plan,workFromNames,warmupNote,alternatives:substitutes}=require('./public/routine.js')
 const {historyTemplates}=require('./history.cjs')
-const {customExercise,templates,validId,catalogue,existingMatch}=require('./custom-exercise.cjs')
+const {customExercise,templates,validId,catalogue,existingMatch,matchesType}=require('./custom-exercise.cjs')
 
 const title='Recommended Routine · Skilltree'
-const notes='Train 3 days a week with a rest day between sessions. Complete 3 rounds of each of the three supersets (5–8 reps), then 3 rounds of the core triplet (8–12 reps). Rest timers are set to 90s after each strength set and 60s for core. Start holds at 10s. Once you reach 3×8 clean reps, 3×12 for core or 3×30s for holds, try a harder variation at the bottom of its range. Adapted from the r/bodyweightfitness wiki.'
+const notes=`Train 3 days a week with a rest day between sessions.
+
+Warm-up · 5 min
+Follow the drills in the Warm Up note.
+
+Strength · 3 pairs
+Alternate the two exercises for 3 rounds before moving to the next pair. Rest 90 s after each set.
+
+Core · 3 rounds
+Cycle through all three exercises. Rest 60 s after each set.
+
+When to progress
+• Strength · 5–8 reps, aim for 3×8
+• Core · 8–12 reps, aim for 3×12
+• Holds · 10–30 s, aim for 3×30 s
+
+Once all 3 sets are clean at the top of the range, try a harder variation at the bottom of its range.
+
+Adapted from the r/bodyweightfitness wiki.`
 function fail(status,error){throw Object.assign(new Error(error),{status,error})}
 async function remote(send,path,body,method){
   const response=await send(path,body,method)
@@ -30,7 +50,7 @@ function resolve(row,items,custom){
   const verified=available(name) && historyTemplates.get(name)
   const template=templates.get(name)
   const linked=custom.get(name)
-  const usable=linked && items.some(item=>item.is_custom && String(item.id)===String(linked.id) && item.type===template?.exercise_type)
+  const usable=linked && items.some(item=>item.is_custom && String(item.id)===String(linked.id) && matchesType(template,item.type))
   if(verified || usable) return {name,group,target,kind:'linked',id:verified?.id||linked.id,alternatives:[]}
   const alternatives=substitutes(row).filter(available)
   const match=template && existingMatch(template,items)
@@ -45,6 +65,7 @@ function extract(data){
 }
 function reference(r,recovered=false){
   return {id:String(r.id),title:r.title,folder:r.folder_id??null,updated:r.updated_at??null,recovered,
+    notes:r.exercises?.map(row=>row.pinned_notes?.map(n=>({content:n.content}))??(row.notes?[{content:row.notes}]:[])),
     ids:r.exercises?.map(row=>String(row.exercise_template_id))}
 }
 async function destination(session,send){
@@ -77,7 +98,14 @@ function buildRoutine(rows,ids,existing){
     const [start,end]=target.split('–').map(n=>parseInt(n,10))
     const set={type:'normal',reps:!hold&&!end?start:null,
       rep_range:!hold&&end?{start,end}:null,duration_seconds:hold?start:null}
-    return {exercise_template_id:String(ids.get(name)),superset_id:group,
+    const id=String(ids.get(name))
+    const pins=[...(existing?.notes?.[existing.ids.indexOf(id)]??[])]
+    // Use the final selection after substitutions. Custom templates already have global pins.
+    if(historyTemplates.get(name)?.id===id){
+      const content=missingContent(name,pins)
+      if(content) pins.push({content})
+    }
+    return {exercise_template_id:id,superset_id:group,...(pins.length?{pinned_notes:pins}:{}),
       rest_seconds:rest,sets:Array.from({length:3},()=>({...set}))}
   })
   exercises.unshift({
@@ -85,6 +113,22 @@ function buildRoutine(rows,ids,existing){
     pinned_notes:[{content:warmupNote(rows.map(row=>row.name))}],
     sets:[{type:'warmup',duration_seconds:300}]
   })
+  if(existing?.id){
+    // Match the shape Hevy accepts for updates. Omit absent rep ranges on holds.
+    for(const exercise of exercises){
+      for(const set of exercise.sets){
+        set.weight_kg=set.distance_meters=set.custom_metric=null
+        set.reps??=null
+        if(!set.rep_range) delete set.rep_range
+      }
+      // Keep multiple routine notes distinct. A single note also fits the legacy PUT field.
+      if(!exercise.pinned_notes?.length) exercise.notes=null
+      else if(exercise.pinned_notes.length===1){
+        exercise.notes=exercise.pinned_notes[0].content
+        delete exercise.pinned_notes
+      }
+    }
+  }
   return {routine:{title:existing?.title||title,folder_id:existing?.folder??null,notes,exercises}}
 }
 async function list(send){
@@ -116,6 +160,9 @@ async function preview(session,data,send){
   const work=entries(data?.names)
   const existing=await destination(session,send)
   const items=await list(send)
+  // A server restart or image request failure can leave saved links pending.
+  // The preview has already fetched the complete catalogue, so verify them here too.
+  if(session.savedLinks?.size) restoreLinks(session,items)
   const preferences=session.links.routine()
   const rows=work.map(row=>{
     const result=resolve(row,items,session.custom)
@@ -125,7 +172,7 @@ async function preview(session,data,send){
   })
   const token=randomUUID()
   session.routineDraft={token,rows,existing,until:Date.now()+10*60000}
-  return {token,rows:rows.map(({id,...rest})=>rest),title:existing?.title||title,notes,
+  return {token,defaultFolder:existing?.folder==null,rows:rows.map(({id,...rest})=>rest),title:existing?.title||title,notes,
     ...routineState(session,existing),recovered:!!existing?.recovered}
 }
 async function save(session,data,send){
@@ -163,10 +210,23 @@ async function save(session,data,send){
   for(const row of unresolved){
     if(ids.has(row.name)) continue
     const result=await customExercise(session,row.name,row.kind,send,items)
-    if(result.status!==200) fail(result.status,result.body?.error==='limit'?'exercise-limit':'exercise')
+    if(result.status!==200){
+      const reason=result.body?.error
+      const error=reason==='limit'?'exercise-limit':reason==='save-link'?'save-link':
+        reason==='unconfirmed'?'exercise-response':'exercise'
+      throw Object.assign(new Error(error),{status:result.status,error,exercise:row.name})
+    }
     ids.set(row.name,session.custom.get(row.name).id)
   }
-  const payload=buildRoutine(rows,ids,existing)
+  const folder=existing?.folder??await skilltreeFolder(send)
+  for(const name of chosen){
+    if(!templates.has(name)) continue
+    try{await pinDemo(send,name,ids.get(name))}
+    catch(error){
+      throw Object.assign(new Error('notes'),{status:error.status||502,error:'notes',exercise:name})
+    }
+  }
+  const payload=buildRoutine(rows,ids,{...existing,folder})
   const path=existing?'/routines/'+encodeURIComponent(existing.id):'/routines'
   const saved=extract(await remote(send,path,payload,existing?'PUT':'POST'))
   if(existing && String(saved.id)!==existing.id) fail(502,'response')
@@ -184,7 +244,9 @@ async function routineRoute(session,commit,data,send){
     return {status:200,body}
   }catch(error){
     if(session.controller?.signal.aborted) return {status:401,body:{error:'expired'}}
-    return {status:error.status||502,body:{error:error.error||'unavailable'}}
+    const body={error:error.error||'unavailable'}
+    if(templates.has(error.exercise)) body.exercise=error.exercise
+    return {status:error.status||502,body}
   }
 }
 module.exports={routineRoute,buildRoutine,entries,resolve}

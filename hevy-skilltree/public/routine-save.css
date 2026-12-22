@@ -16,9 +16,8 @@
 .save-row>span:last-child{text-align:right;font-size:12px;color:var(--muted)}
 .save-row small{display:inline-block;margin-left:5px;color:#975409;font-size:11px}
 [data-theme=dark] .save-row small{color:#ffc266}
-.save-row select{background:var(--band);min-width:0;color:var(--ink);font-size:12px;padding:7px 4px;border:1px solid var(--line);border-radius:5px}
 .save-warmup{margin:9px 0}
-#warmup-note{white-space:pre-line;line-height:1.6}
+#warmup-note,#save-notes{white-space:pre-line;line-height:1.6}
 #save-hint{font-size:12px}
 @media(max-width:530px){
   .routine-title:has(#hevy-save:not([hidden])){flex-wrap:wrap}
@@ -29,5 +28,5 @@
 
 @media(max-width:370px){
   .save-row{grid-template-columns:minmax(0,1fr) minmax(0,49%)}
-  .save-row select{padding-inline:2px}
+  .save-row .exercise-picker summary{padding-inline:5px}
 }

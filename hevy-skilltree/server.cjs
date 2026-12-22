@@ -1,18 +1,21 @@
 // Local development server. Nothing outside the client allowlist is public.
 const {createServer}=require('node:http')
-const {randomBytes}=require('node:crypto')
+const {randomBytes,createHash}=require('node:crypto')
 const {readFile}=require('node:fs/promises')
 const path=require('node:path')
 const {loadImages}=require('./exercise-images.cjs')
 const {historyTemplates,exerciseHistory}=require('./history.cjs')
-const {customExercise}=require('./custom-exercise.cjs')
+const {customExercise,catalogue}=require('./custom-exercise.cjs')
+const {pinDemo}=require('./hevy-demos.cjs')
 const {linkStore,restoreLinks,purgeExpired}=require('./custom-links.cjs')
 const {routineRoute}=require('./routine-export.cjs')
-const files=new Set(['routine-save.js','routine-save.css','index.html','theme.js','privacy.html','account.css','routine.js','routine.css','skilltree.svg','style.css','skills.js','history.js','motion.js','app.js','auth.js'])
+const files=new Set(['demos.js','routine-save.js','routine-save.css','index.html','theme.js','privacy.html','account.css','routine.js','routine.css','skilltree.svg','style.css','skills.js','history.js','motion.js','app.js','auth.js'])
 const mime={svg:'image/svg+xml',html:'text/html',css:'text/css',js:'text/javascript'}
 const random=()=>randomBytes(32).toString('hex')
 const minute=60_000
-const sessionSeconds=8*3600
+const sessionSeconds=30*86400
+const digest=value=>createHash('sha256').update(value||'').digest('hex')
+const {changedExercises}=require('./workout-changes.cjs')
 
 function skilltreeServer({id,secret,origin='http://localhost:3000',request=fetch,storageKey=secret,linkDirectory=path.join(__dirname,'.skilltree-links')}={}){
   const base=new URL(origin)
@@ -21,7 +24,17 @@ function skilltreeServer({id,secret,origin='http://localhost:3000',request=fetch
   }
   const configured=Boolean(id && secret)
   const sessions=new Map(), pending=new Map()
-  const snapshots=new Map()
+  function persist(session){
+    if(!session.links) return
+    const {access,refresh,expires,username,userId,until,tag}=session
+    session.links.saveSession(session.key,{access,refresh,expires,username,userId,until,tag,client:id,origin})
+  }
+  function attach(key,user,links,restored=false){
+    const session={...user,key,links,account:links?.key,checked:restored?0:Date.now(),restored,
+      calls:[],controller:new AbortController(),savedLinks:links?.read(),custom:new Map()}
+    if(!restored) persist(session)
+    sessions.set(key,session)
+  }
   const calls=[]
   const signins=new Map()
   // Single-process rolling limit shared by every API route, including retries.
@@ -32,7 +45,7 @@ function skilltreeServer({id,secret,origin='http://localhost:3000',request=fetch
     times.push(now)
     return true
   }
-  function end(key){
+  function end(key,erase=true){
     const session=sessions.get(key)
     if(!session) return
     session.controller.abort()
@@ -40,28 +53,33 @@ function skilltreeServer({id,secret,origin='http://localhost:3000',request=fetch
     session.custom.clear()
     delete session.routineDraft
     sessions.delete(key)
+    if(erase) session.links?.saveSession(key,null)
   }
   function disconnect(session){
     for(const [key,item] of sessions){
-      if(item===session || (session.account && session.account===item.account)) end(key)
+      if(item===session || (session.account && session.account===item.account)) end(key,false)
     }
-    snapshots.delete(session.account)
     try{session.links?.clear()}catch(error){
       console.warn('Account link deletion failed. Check storage permissions.')
       throw error
     }
   }
   let nextSweep=0
-  function prune(){
+  function prune(starting=false){
     const now=Date.now()
-    for(const [key,data] of snapshots) if(now-data.checkedAt>=86400000) snapshots.delete(key)
     for(const [key,times] of signins) if(now-times.at(-1)>=5*minute) signins.delete(key)
     if(now>=nextSweep){
       nextSweep=now+60*minute
-      try{purgeExpired(linkDirectory)}catch{console.warn('Link retention sweep failed.')}
+      try{
+        purgeExpired(linkDirectory,configured && storageKey,starting?(key,user,links)=>{
+          if(user.client===id && user.origin===origin) attach(key,user,links,true)
+        }:null)
+      }catch{console.warn('Link retention sweep failed.')}
     }
     for(const [key,session] of sessions){
-      if(session.until<=now) end(key)
+      if(session.until<=now){
+        try{end(key)}catch{console.warn("Session expiry cleanup failed.")}
+      }
       else {
         if(session.routineDraft?.until<=now) delete session.routineDraft
         if(session.imagesUntil<=now) delete session.images
@@ -72,7 +90,7 @@ function skilltreeServer({id,secret,origin='http://localhost:3000',request=fetch
       for(const [key,item] of entries) if(item.until<=Date.now()) entries.delete(key)
     }
   }
-  prune()
+  prune(true)
   const timer=setInterval(prune,minute).unref()
   async function tokens(grant){
     const response=await request('https://hevy.com/api/token',{
@@ -92,7 +110,12 @@ function skilltreeServer({id,secret,origin='http://localhost:3000',request=fetch
   async function renew(session){
     if(!session.renewing){
       session.renewing=tokens({grant_type:'refresh_token',refresh_token:session.refresh})
-        .then(update=>{session.controller.signal.throwIfAborted();Object.assign(session,update)})
+        .then(update=>{
+          session.controller.signal.throwIfAborted()
+          Object.assign(session,update)
+          // Commit the single-use refresh token before allowing another API call.
+          try{persist(session)}catch(error){end(session.key);throw error}
+        })
         .catch(error=>{
           if(!session.controller.signal.aborted && error.revoked) disconnect(session)
           throw error
@@ -123,6 +146,19 @@ function skilltreeServer({id,secret,origin='http://localhost:3000',request=fetch
     if(result.status===429 && !result.headers.has('x-local-limit')) pauseUntil=Date.now()+5*minute
     return result
   }
+  async function verifyRestored(session){
+    if(!session.verification){
+      session.verification=hevyRequest(session,'/exercise_templates/1B2B1E7C').then(async response=>{
+        await response.body?.cancel()
+        if(response.ok){
+          session.restored=false
+          session.checked=Date.now()
+        }
+        return response.ok
+      }).finally(()=>{delete session.verification})
+    }
+    return session.verification
+  }
   async function thumbnails(session){
     if(session.imagesUntil>Date.now()) return session.images
     if(!session.loadingImages){
@@ -130,7 +166,7 @@ function skilltreeServer({id,secret,origin='http://localhost:3000',request=fetch
       session.loadingImages=loadImages(suffix=>hevyRequest(session,'/exercise_templates'+suffix),custom)
         .then(result=>{
           if(result.status===200){
-            if(custom) restoreLinks(session,custom)
+            if(custom && session.savedLinks) restoreLinks(session,custom)
             session.images=result
             session.imagesUntil=Date.now()+30*minute
           }
@@ -173,7 +209,7 @@ function skilltreeServer({id,secret,origin='http://localhost:3000',request=fetch
         return res.end(body)
       }
       const jar=Object.fromEntries((req.headers.cookie||'').split(/; */).map(item=>item.split('=')))
-      const sid=jar.skilltree_session
+      const sid=digest(jar.skilltree_session)
       const session=sessions.get(sid)
       const active=session && session.until>Date.now()
       if(active && req.headers['x-skilltree-session'] && req.headers['x-skilltree-session']!==session.tag) return reply(401,{error:'changed'})
@@ -183,6 +219,17 @@ function skilltreeServer({id,secret,origin='http://localhost:3000',request=fetch
         cookie('skilltree_session','',0)
         cookie('skilltree_login','',0)
         return reply(200,{deleted:true})
+      }
+      if(active && session.restored && url.pathname.startsWith('/api/')){
+        if(!await verifyRestored(session)) return reply(session.controller.signal.aborted?401:503,{error:'verify'})
+      }
+      if(route==='GET /api/daily/changes'){
+        if(!active || !session.account || req.headers['x-skilltree-session']!==session.tag) return reply(401,{error:'expired'})
+        const snapshot=session.links.daily()
+        if(!snapshot || snapshot.checkedAt!==Number(url.searchParams.get('checkedAt'))) return reply(200,{names:null})
+        const names=await changedExercises(snapshot,session,path=>hevyRequest(session,path))
+        if(session.controller.signal.aborted) return reply(401,{error:'expired'})
+        return reply(200,{names})
       }
       if(route==='GET /api/connection'){
         if(!active) return reply(401,{error:'expired'})
@@ -204,12 +251,16 @@ function skilltreeServer({id,secret,origin='http://localhost:3000',request=fetch
         if(session.controller.signal.aborted) return reply(401,{error:'expired'})
         let data
         try{data=JSON.parse(body)}catch{return reply(400,{error:'invalid'})}
-        if(data===null) snapshots.delete(session.account)
+        if(data===null) session.links.saveDaily(null)
         else{
           const {qualified,targets}=data
           if(!Array.isArray(qualified) || qualified.length>150 || qualified.some(n=>!historyTemplates.has(n) && !session.custom.has(n))
             || !Array.isArray(targets) || targets.length!==8 || targets.some(n=>!Number.isInteger(n)||n<1||n>9999)) return reply(400,{error:'invalid'})
-          snapshots.set(session.account,{checkedAt:Date.now(),qualified,targets})
+          const checkedAt=Date.now()
+          const since=Number.isSafeInteger(data.started) && data.started<=checkedAt && data.started>checkedAt-3600000?data.started:null
+          const templates=Object.fromEntries([...historyTemplates,...session.custom].map(([name,m])=>[name,String(m.id)]))
+          session.links.saveDaily({checkedAt,qualified,targets,since,templates})
+          return reply(200,{saved:true,checkedAt})
         }
         return reply(200,{saved:true})
       }
@@ -220,7 +271,8 @@ function skilltreeServer({id,secret,origin='http://localhost:3000',request=fetch
           try{await thumbnails(session)}catch{}
         }
         const connected=!!active && !session.controller.signal.aborted
-        const daily=connected && snapshots.get(session.account)
+        const cached=connected && session.links?.daily()
+        const daily=cached && {checkedAt:cached.checkedAt,qualified:cached.qualified,targets:cached.targets}
         return reply(200,{configured,connected,...(connected?{tag:session.tag,account:session.account,daily:daily||null}:{}),username:connected?session.username:null,historySkills:connected?[...historyTemplates.keys(),...(session.custom?.keys()??[])]:[]})
       }
       if(route==='POST /auth/logout'){
@@ -262,11 +314,30 @@ function skilltreeServer({id,secret,origin='http://localhost:3000',request=fetch
         const next=random()
         end(sid)
         const links=linkStore(linkDirectory,user,storageKey)
-        let savedLinks
-        try{savedLinks=links?.read()}catch{console.warn('Unable to read custom exercise links.')}
-        sessions.set(next,{...user,links,tag:random(),account:links?.key,checked:Date.now(),calls:[],controller:new AbortController(),savedLinks,custom:new Map(),until:Date.now()+sessionSeconds*1000})
+        try{
+          attach(digest(next),{...user,tag:random(),until:Date.now()+sessionSeconds*1000},links)
+        }catch{return redirect('/?login=storage')}
         cookie('skilltree_session',next,sessionSeconds)
         return redirect('/?login=ok')
+      }
+      if(route==='POST /api/demos/sync'){
+        if(!active || !session.account || req.headers['x-skilltree-session']!==session.tag) return reply(401,{error:'expired'})
+        if(writing.has(session.account)) return reply(409,{error:'busy'})
+        writing.add(session.account)
+        try{
+          const send=(path,body)=>hevyRequest(session,path,body)
+          const library=await catalogue(send)
+          if(!library.items) return reply(library.status,{error:'catalogue'})
+          const linked={custom:new Map(),savedLinks:session.links.read()}
+          restoreLinks(linked,library.items)
+          let added=0
+          for(const [name,{id}] of linked.custom){
+            if(await pinDemo(send,name,id)) added++
+          }
+          return reply(200,{added,checked:linked.custom.size})
+        }catch(error){
+          return reply(error.status||502,{error:'notes'})
+        }finally{writing.delete(session.account)}
       }
       if(route==='GET /api/routine/status'){
         if(!active || !session.account || req.headers['x-skilltree-session']!==session.tag) return reply(401,{error:'expired'})
@@ -300,7 +371,12 @@ function skilltreeServer({id,secret,origin='http://localhost:3000',request=fetch
         if(writing.has(key)) return reply(409,{error:'busy'})
         if(post) writing.add(key)
         try{
-          const result=await customExercise(session,name,action,(path,body)=>hevyRequest(session,path,body))
+          const send=(path,body)=>hevyRequest(session,path,body)
+          const result=await customExercise(session,name,action,send)
+          if(post && result.body?.linked){
+            try{await pinDemo(send,name,session.custom.get(name).id)}
+            catch{result.body.notePending=true}
+          }
           return reply(result.status,result.body??{error:'custom'})
         }finally{if(post) writing.delete(key)}
       }

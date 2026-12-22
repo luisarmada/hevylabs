@@ -35,11 +35,18 @@ async function catalogue(send){
   }
   return {status:200,items}
 }
+// Hevy uses different type names for bodyweight exercises on create and read.
+function matchesType(exercise,type){
+  const expected=exercise?.exercise_type
+  return !!expected && (type===expected ||
+    (expected==='bodyweight_reps' && type==='bodyweight_weighted') ||
+    (expected==='bodyweight_assisted_reps' && type==='bodyweight_assisted'))
+}
 function existingMatch(exercise,items){
   const matches=items.filter(item=>item.title?.trim().toLowerCase()===exercise.title.toLowerCase())
   if(!matches.length) return {status:200}
   const [item]=matches
-  if(matches.length!==1 || !item.is_custom || item.type!==exercise.exercise_type || !validId(item.id)) return {status:409}
+  if(matches.length!==1 || !item.is_custom || !matchesType(exercise,item.type) || !validId(item.id)) return {status:409}
   return {status:200,id:item.id}
 }
 
@@ -55,14 +62,25 @@ async function customExercise(session,name,action,send,checkedItems){
   let id=existing.id
   if(action==='preview') return {status:200,body:{exercise,existing:!!id}}
   if(action==='create' && !id){
-    const response=await send('/exercise_templates',{exercise})
-    if(!response.ok){
+    // A write can reach Hevy even if the response is lost. Never retry the POST.
+    let response
+    try{response=await send('/exercise_templates',{exercise})}
+    catch(error){if(session.controller?.signal.aborted) throw error}
+    if(response && !response.ok){
       const data=await response.json().catch(()=>({}))
-      return {status:response.status,body:{error:data.error==='exceeds-custom-exercise-limit'?'limit':'create'}}
+      return {status:response.status,body:{error:data?.error==='exceeds-custom-exercise-limit'?'limit':'create'}}
     }
-    const data=await response.json()
-    id=data.id ?? data.exercise_template?.id
-    if(!validId(id)) return {status:502}
+    const data=response && await response.json().catch(()=>null)
+    id=data?.id ?? data?.exercise_template?.id
+    if(!validId(id)){
+      // The preflight found no such title. Only accept one new compatible custom entry.
+      const fresh=await catalogue(send)
+      if(!fresh.items) return fresh
+      const match=existingMatch(exercise,fresh.items)
+      if(!match.id || list.items.some(item=>String(item.id)===String(match.id)))
+        return {status:502,body:{error:'unconfirmed'}}
+      id=match.id
+    }
   }else if(action!=='link' || !id) return {status:409}
   if(session.controller?.signal.aborted) return {status:401}
   if(session.links){
@@ -72,4 +90,4 @@ async function customExercise(session,name,action,send,checkedItems){
   session.custom.set(name,{id,unit:exercise.exercise_type==='duration'?'s':'reps'})
   return {status:200,body:{linked:true}}
 }
-module.exports={customExercise,templates,validId,catalogue,existingMatch}
+module.exports={customExercise,templates,validId,catalogue,existingMatch,matchesType}

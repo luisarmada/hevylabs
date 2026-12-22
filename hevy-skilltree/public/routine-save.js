@@ -50,6 +50,9 @@ const hevyRoutine=(()=>{
   function errorMessage(response,data){
     if(response.status===429) return 'Hevy rate limit reached. Try again in five minutes.'
     const messages={
+      'folder':'Could not open or create the Hevy Skilltree folder. Check routine permissions.',
+      'duplicate-folder':'Multiple Hevy Skilltree folders found. Rename the duplicate before saving.',
+      'notes':'Could not verify the demo note for '+data.exercise+'. Reopen to retry without duplicating notes.',
       'warmup':'Hevy’s built-in Warm Up exercise is unavailable. Refresh your library and try again.',
       'limit':'Hevy’s routine limit has been reached.',
       'exercise-limit':'Hevy’s custom exercise limit has been reached.',
@@ -57,16 +60,32 @@ const hevyRoutine=(()=>{
       'ambiguous':'Multiple Hevy routines have this title. Rename the duplicates in Hevy first.',
       'busy':'Another change is in progress. Try again shortly.',
       'conflict':'An exercise name conflicts with your library. Change the variation or choose a verified substitute.',
-      'exercise':'Could not save a custom exercise. Check exercise permissions and your library.'
+      'save-link':'Hevy has '+data.exercise+', but Skilltree could not save its link locally.',
+      'exercise-response':'Could not confirm creation of '+data.exercise+'. Check your Hevy library before retrying.',
+      'exercise':'Could not save '+(data.exercise||'a custom exercise')+' in Hevy (HTTP '+response.status+'). Check exercise permissions and your library.',
+      'catalogue':'Could not load the Hevy library (HTTP '+response.status+').',
+      'response':'Hevy returned an unexpected routine response. Check your routines before retrying.',
+      'routine':response.status===403?'Hevy denied routine access. Check your routine permissions.':
+        'Hevy could not process the routine request (HTTP '+response.status+'). Check your routines before retrying.'
     }
     if(messages[data.error]) return messages[data.error]
     if(response.status===403) return 'Hevy denied access. Check modify-routine and modify-exercise permissions, then link again.'
     return 'Could not confirm the request. Check Hevy before retrying.'
   }
   async function send(action,body,signal){
-    const res=await accountFetch('/api/routine/'+action,{method:'POST',body:JSON.stringify(body),signal})
-    if(res.status===401) window.dispatchEvent(new Event('hevy-expired'))
-    const data=await res.json()
+    let res
+    try{
+      res=await accountFetch('/api/routine/'+action,{method:'POST',body:JSON.stringify(body),signal})
+    }catch{
+      throw new Error(action==='save'?'Connection lost. Check your Hevy routines before retrying.':'Couldn’t connect. Check your connection and reopen the preview.')
+    }
+    if(res.status===401 && !signal.aborted){
+      window.dispatchEvent(new Event('hevy-expired'))
+      showHevyError('Your Hevy session ended. Sign in again and check your routines before retrying.')
+      throw new Error('Session ended.')
+    }
+    const data=await res.json().catch(()=>null)
+    if(!data) throw new Error(errorMessage(res,{error:'response'}))
     if(!res.ok) throw new Error(errorMessage(res,data))
     return data
   }
@@ -114,20 +133,17 @@ const hevyRoutine=(()=>{
         title.append(flag)
       }
       if(row.alternatives.length){
-        const select=document.createElement('select')
-        select.setAttribute('aria-label',row.name+' · action or verified substitute')
-        const group=document.createElement('optgroup')
-        group.label='Verified substitutes'
-        for(const name of row.alternatives) group.append(new Option(name,name))
-        select.append(new Option(describe(row),row.name),group)
-        select.value=choices[i]
-        select.onchange=()=>{
-          choices[i]=select.value
-          consent.checked=false
-          title.querySelector('small').textContent=row.preferred===select.value?'Saved substitute':'Unlinked'
-          summary()
-        }
-        line.append(select)
+        line.append(routineBuilder.exercisePicker({
+          available:row.alternatives,value:choices[i],
+          label:row.name+' · action or verified substitute',
+          action:{name:row.name,text:describe(row)},
+          onPick:name=>{
+            choices[i]=name
+            consent.checked=false
+            title.querySelector('small').textContent=row.preferred===name?'Saved substitute':'Unlinked'
+            summary()
+          }
+        }))
       }else{
         const label=document.createElement('span')
         label.textContent=describe(row)
@@ -158,17 +174,21 @@ const hevyRoutine=(()=>{
       choices=draft.rows.map(row=>row.preferred??row.name)
       el('save-name').textContent=draft.title
       el('save-notes').textContent=draft.notes
-      el('save-action').hidden=!draft.update
-      el('save-action').textContent=draft.update?
-        (draft.recovered?'Found a routine with this name. ':'')+'Updating replaces its exercises, sets and notes. Its folder stays the same.':
-        ''
+      el('save-action').hidden=false
+      el('save-action').textContent=(draft.recovered?'Found a routine with this name. ':'')+
+        (draft.update?'Replaces exercises, sets and routine instructions. ':'')+
+        (draft.defaultFolder?'Saves in the Hevy Skilltree folder. ':'')+
+        'Each exercise includes a description and a YouTube demo.'
       el('replace-consent').hidden=!draft.recovered
       submit.textContent=draft.update?'Update in Hevy':'Save to Hevy'
       preview.hidden=submit.hidden=false
       status.textContent=''
       showRows()
     }catch(error){
-      if(!controller.signal.aborted) status.textContent=error.message
+      if(!controller.signal.aborted){
+        status.textContent=error.message
+        showHevyError('Routine preview · '+error.message)
+      }
     }
   }
   form.onsubmit=async event=>{
@@ -187,9 +207,10 @@ const hevyRoutine=(()=>{
       syncButton()
       for(const name of result.linked) if(skillLocations.has(name)) historySkills.add(name)
       dialog.close()
-      el('routine-note').textContent=result.updated?'Routine updated in Hevy.':'Routine saved to Hevy.'
+      showHevySuccess(result.updated?'Routine updated in Hevy.':'Routine saved to Hevy.')
     }catch(error){
       if(!signal.aborted){
+        showHevyError((draft.update?'Routine update':'Routine save')+' · '+error.message)
         status.textContent=error.message+' Close and reopen to refresh your library.'
         preview.hidden=submit.hidden=true
       }

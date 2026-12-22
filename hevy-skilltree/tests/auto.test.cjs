@@ -6,6 +6,71 @@ const path=require('node:path')
 const {routes,milestones}=require('../public/skills.js')
 const {historyTemplates}=require('../history.cjs')
 
+test('popup creates immediately and only offers Link for an existing match',async()=>{
+  for(const existing of [false,true]){
+    const calls=[],buttons=[],notices=[]
+    const panel={
+      set innerHTML(value){buttons.length=0},
+      firstChild:{firstChild:{},append:button=>buttons.push(button)}
+    }
+    const ctx=vm.createContext({
+      document:{createElement:()=>({})},el:()=>({}),popup:{open:false},showHevySuccess:text=>notices.push(text),
+      async fetch(url,options){
+        const action=new URL(url,'http://localhost').searchParams.get('action')
+        calls.push([options.method||'GET',action])
+        if(existing && action==='create') return Response.json({},{status:409})
+        return Response.json(action?{linked:true}:{existing:true})
+      }
+    })
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/history.js'),'utf8'),ctx)
+    const skills=vm.runInContext('historySkills=new Set()',ctx)
+    ctx.offerCustom(panel,'Pike hold',new AbortController().signal)
+    assert.equal(calls.length,0)
+    assert.equal(buttons[0].textContent,'+ Create in Hevy')
+    await buttons[0].onclick()
+    assert.deepEqual(calls[0],['POST','create'])
+    if(existing){
+      assert.deepEqual(calls[1],['GET',null])
+      assert.equal(skills.size,0)
+      assert.equal(buttons[1].textContent,'Link')
+      await buttons[1].onclick()
+      assert.deepEqual(calls[2],['POST','link'])
+    }
+    assert.equal(calls.length,existing?3:1)
+    assert.ok(skills.has('Pike hold'))
+    assert.deepEqual(notices,[existing?'Pike hold linked to Hevy.':'Pike hold saved to Hevy.'])
+  }
+})
+
+test('exercise writes distinguish errors from pending notes and never announce success on either',async()=>{
+  for(const [status,data,reason] of [
+    [403,{error:'limit'},/limit reached/],
+    [429,{},/rate limit/],
+    [503,{error:'save-link'},/save the link locally/],
+    [200,{linked:true,notePending:true},/Exercise linked.*demo note/],
+    [0,null,/Connection interrupted/]
+  ]){
+    const notices=[],buttons=[]
+    const panel={firstChild:{firstChild:{},append:button=>buttons.push(button)}}
+    const ctx=vm.createContext({
+      document:{createElement:()=>({})},popup:{open:false},
+      showHevySuccess:()=>notices.push('unexpected success'),showHevyError:text=>notices.push(text),
+      async fetch(){
+        if(!status) throw new TypeError('network')
+        return Response.json(data,{status})
+      }
+    })
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/history.js'),'utf8'),ctx)
+    const skills=vm.runInContext('historySkills=new Set()',ctx)
+    ctx.offerCustom(panel,'Pike hold',new AbortController().signal)
+    await buttons[0].onclick()
+    assert.equal(notices.length,1)
+    assert.match(notices[0],/^Pike hold/)
+    assert.match(notices[0],reason)
+    assert.equal(skills.has('Pike hold'),status===200)
+  }
+})
+
 function fixture(manual=[]){
   const elements={}
   const storage=new Map()
@@ -21,6 +86,12 @@ function fixture(manual=[]){
   const script=fs.readFileSync(path.join(__dirname,'../public/history.js'),'utf8')
   vm.runInContext(script,ctx)
   return vm.runInContext(`({
+    async run(fetcher,automatic){
+      document.hidden=false
+      accountFetch=fetcher
+      setTimeout=callback=>callback()
+      await syncAchievements(automatic)
+    },
     sameLocalDay,login:setHistorySession,thresholds:()=>autoPrefs,save:saveAuto,
     collect:(name,value,unit)=>rememberBest(name,{best:{value},unit}),
     result:()=>{updateAutoMarks();return autoMarks}
@@ -135,4 +206,31 @@ test('offline inference defaults on, respects exclusions and saves independently
   assert.deepEqual([...f.result()],['Scapular pull-up'])
   manual.pop()
   assert.equal(f.result().size,0)
+})
+test('incremental scans retain untouched achievements and manual recheck visits every skill',async()=>{
+  const f=fixture()
+  const names=['Pull-up','Push-up','Handstand']
+  const previous={checkedAt:Date.now()-86400000,targets:[10,5,3,1,30,15,10,5],qualified:['Pull-up','Push-up']}
+  f.login(true,names,'sam',previous)
+  f.thresholds().easier=false
+  const calls=[]
+  let cached
+  const fetcher=async(url,opts)=>{
+    calls.push(url)
+    if(url==='/api/daily'){
+      cached=JSON.parse(opts.body)
+      return Response.json({saved:true,checkedAt:Date.now()})
+    }
+    if(url.startsWith('/api/daily/changes')) return Response.json({names:['Push-up','Handstand']})
+    const value=url.endsWith('Handstand')?45:0
+    return Response.json({'All time':{best:{value},unit:value?'s':'reps'}})
+  }
+  await f.run(fetcher,true)
+  assert.equal(calls.filter(url=>url.startsWith('/api/history')).length,2)
+  assert.deepEqual(cached.qualified.sort(),['Handstand','Pull-up'])
+  assert.deepEqual([...f.result()].sort(),['Handstand','Pull-up'])
+  calls.length=0
+  await f.run(fetcher,false)
+  assert.equal(calls.filter(url=>url.startsWith('/api/history')).length,3)
+  assert.deepEqual(cached.qualified,['Handstand'])
 })
