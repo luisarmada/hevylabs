@@ -93,18 +93,19 @@ test('consent, account isolation, caching, logout and cascading deletion',async 
   const {call,login,db,mf}=await fixture(t)
   assert.equal((await call('/auth/login','','','notice=1')).status,400)
   assert.equal((await call('/auth/login','','','notice=1','https://other.example')).status,403)
-  const a=await login('alice'),b=await login('bob')
+  // Hyphens keep fixture IDs distinguishable from random Base64 payloads.
+  const a=await login('user-alice'),b=await login('user-bob')
   const daily={qualified:['Pull-up'],targets:Array(8).fill(5)}
   assert.equal((await a('/api/daily',daily)).status,200)
   assert.equal((await (await b('/api/session')).json()).daily,null)
   assert.equal((await a('/api/images')).status,200)
   for(const table of ['sessions','records']){
     const rows=await db.prepare('SELECT * FROM '+table).all()
-    assert.doesNotMatch(JSON.stringify(rows.results),/private-|alice|bob|Pull-up|images\.example/)
+    assert.doesNotMatch(JSON.stringify(rows.results),/private-|user-alice|user-bob|Pull-up|images\.example/)
   }
   await a('/auth/logout','')
   assert.equal((await a('/api/connection')).status,401)
-  const c=await login('alice'),d=await login('alice')
+  const c=await login('user-alice'),d=await login('user-alice')
   assert.deepEqual((await (await c('/api/session')).json()).daily.qualified,daily.qualified)
   assert.equal((await c('/auth/disconnect','')).status,200)
   assert.equal((await d('/api/connection')).status,401)
