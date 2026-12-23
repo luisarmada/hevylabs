@@ -1,13 +1,20 @@
 # Hevy Skilltree marketing
 
-Both videos run for 24 seconds at 60 fps with the same original soundtrack. The screenshots and videos use sample progress and history, with exercise thumbnails from Hevy.
+Start with the **[14-second Skilltree reel](videos/14s-skilltree.mp4)** for TikTok, Reels and Shorts. The longer demos also show exercise history and routine building. The screenshots and videos use sample progress and history, with exercise thumbnails from Hevy.
 
 | Format | Video | Cover |
 | --- | --- | --- |
-| Widescreen | [1920 × 1080 MP4](videos/spotlight-16x9.mp4) | [4K title graphic](graphics/light/wide-light-tagline.png) |
-| Reels and TikTok | [1080 × 1920 MP4](videos/spotlight-9x16.mp4) | [Vertical cover](graphics/light/reel-cover-9x16.png) |
+| Skilltree reel · 14s | [1080 × 1920 MP4](videos/14s-skilltree.mp4) | [Title cover](graphics/light/14s-title.png) |
+| Widescreen · 24s | [1920 × 1080 MP4](videos/spotlight-16x9.mp4) | [4K title graphic](graphics/light/wide-light-tagline.png) |
+| Vertical demo · 24s | [1080 × 1920 MP4](videos/spotlight-9x16.mp4) | [Vertical cover](graphics/light/reel-cover-9x16.png) |
 
 Browse the [light graphics](graphics/light/) and [dark graphics](graphics/dark/) for square, portrait, close-up and widescreen designs.
+
+## Launch plan
+
+Read the [post drafts](posts.md) or open [launch.html](launch.html) locally with this folder intact. Enter the site URL once to replace the website placeholder in the drafts.
+
+Earlier vertical cuts include a [caption-free tree loop](videos/14s-tree-loop.mp4) with a [muscle-up cover](graphics/light/Muscle-up-cover.png) and a [profile-link trailer](videos/14s-profile.mp4).
 
 ## Submission screenshots
 
