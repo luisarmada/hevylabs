@@ -1,5 +1,16 @@
 const {historyTemplates}=require('./history.cjs')
 
+// A skill can be relinked to a different custom exercise between daily checks.
+function dailySummary(snapshot,session){
+  if(!snapshot) return null
+  const {checkedAt,qualified,targets,templates}=snapshot
+  for(const name of qualified){
+    const match=historyTemplates.get(name)??session.custom.get(name)
+    if(!match || templates?.[name]!==String(match.id)) return null
+  }
+  return {checkedAt,qualified,targets}
+}
+
 // The event feed includes the current workout, never a complete before/after diff.
 // A deletion, an edit or an incomplete page requires a fresh all-time comparison.
 async function changedExercises(snapshot,session,read){
@@ -27,4 +38,4 @@ async function changedExercises(snapshot,session,read){
   for(const [name,match] of matches) if(ids.has(String(match.id))) changed.add(name)
   return [...changed]
 }
-module.exports={changedExercises}
+module.exports={changedExercises,dailySummary}

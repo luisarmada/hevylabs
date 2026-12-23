@@ -33,6 +33,7 @@ async function fixture(t){
     if(path.startsWith('/exercise_templates/')) return Response.json(items[0])
     if(path==='/exercise_templates'){
       if(!data){
+        if(state.catalogueDown) return new Response(null,{status:503})
         const page=Number(url.searchParams.get('page'))
         return Response.json({page_count:6,exercise_templates:page===1?items:[]})
       }
@@ -85,7 +86,7 @@ async function fixture(t){
     assert.equal(session.connected,true,JSON.stringify(session))
     return (path,body)=>call(path,sid,session.tag,body)
   }
-  return {login,call,db,writes,state,pins,mf}
+  return {login,call,db,writes,state,pins,items,mf}
 }
 
 test('consent, account isolation, caching, logout and cascading deletion',async t=>{
@@ -126,6 +127,65 @@ test('parallel refresh, history, rate guard and provider revocation',async t=>{
   state.revoked=true
   assert.equal((await a('/api/history?skill=Pull-up')).status,401)
   assert.equal(await db.prepare('SELECT count(*) FROM accounts').first('count(*)'),0)
+})
+
+test('a changed tracking type disables the saved link across Worker requests',async t=>{
+  const {login,items,pins,writes}=await fixture(t)
+  const a=await login('alice')
+  const path='/api/custom?skill=Pike%20hold'
+  const history='/api/history?skill=Pike%20hold'
+  const daily={qualified:['Pike hold'],targets:Array(8).fill(5)}
+  assert.equal((await a(path+'&action=create','')).status,200)
+  const item=items.at(-1)
+  assert.equal((await a('/api/daily',daily)).status,200)
+  item.type='bodyweight_reps'
+  const session=await (await a('/api/session')).json()
+  assert.ok(!session.historySkills.includes('Pike hold'))
+  assert.equal((await a(history)).status,404)
+  assert.equal((await a('/api/daily',daily)).status,400)
+  pins.length=writes.length=0
+  assert.equal((await a(path+'&action=create','')).status,409)
+  assert.deepEqual(writes,[])
+  item.type='duration'
+  assert.ok((await (await a('/api/session')).json()).historySkills.includes('Pike hold'))
+  assert.equal((await a(history)).status,200)
+})
+
+test('a same-name replacement needs explicit linking and never receives the old achievement',async t=>{
+  const {login,items,pins,writes}=await fixture(t)
+  const a=await login('alice')
+  const path='/api/custom?skill=Pike%20hold'
+  assert.equal((await a(path+'&action=create','')).status,200)
+  const item=items.at(-1)
+  assert.equal((await a('/api/daily',{qualified:['Pike hold'],targets:Array(8).fill(5)})).status,200)
+  item.id='replacement'
+  pins.length=writes.length=0
+  assert.equal((await a(path+'&action=create','')).status,409)
+  assert.deepEqual(writes,[])
+  assert.equal((await a('/api/history?skill=Pike%20hold')).status,404)
+  assert.equal((await (await a(path)).json()).existing,true)
+  assert.equal((await a(path+'&action=link','')).status,200)
+  assert.deepEqual(pins.map(pin=>pin.exercise_template_id),['replacement'])
+  const session=await (await a('/api/session')).json()
+  assert.ok(session.historySkills.includes('Pike hold'))
+  assert.ok(!session.daily?.qualified.includes('Pike hold'))
+})
+
+test('catalogue failures prevent note writes and a retry reuses the confirmed exercise',async t=>{
+  const {login,state,pins,writes}=await fixture(t)
+  const a=await login('alice')
+  const path='/api/custom?skill=Pike%20hold&action=create'
+  assert.equal((await a(path,'')).status,200)
+  const original=pins[0].exercise_template_id
+  pins.length=writes.length=0
+  state.catalogueDown=true
+  assert.equal((await a(path,'')).status,503)
+  assert.deepEqual(writes,[])
+  state.catalogueDown=false
+  assert.equal((await a(path,'')).status,200)
+  assert.equal((await a(path,'')).status,200)
+  assert.deepEqual(writes,['POST /pinned_notes'])
+  assert.equal(pins[0].exercise_template_id,original)
 })
 
 test('custom exercise, multi-request routine create and update, no replay or duplicate notes',async t=>{

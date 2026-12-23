@@ -18,10 +18,10 @@ HEVY_CLIENT_ID=replace_with_client_id
 HEVY_CLIENT_SECRET=replace_with_client_secret
 ```
 
-Save and run the following in PowerShell.
+Save the file. From the repository root in PowerShell, run
 
 ```powershell
-Set-Location C:\Users\Luis\Documents\GitHub\hevylabs\hevy-skilltree
+Set-Location .\hevy-skilltree
 node server.cjs
 ```
 

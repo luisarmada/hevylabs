@@ -12,6 +12,10 @@ try{
       assert.ok(response.headers.get('content-security-policy'))
     }
     if(path.startsWith('/privacy')) assert.match(text,/Cloudflare/)
-    if(path==='/api/session') assert.equal(JSON.parse(text).connected,false)
+    if(path==='/api/session'){
+      const session=JSON.parse(text)
+      assert.equal(session.configured,false)
+      assert.equal(session.connected,false)
+    }
   }
 }finally{await worker.stop()}

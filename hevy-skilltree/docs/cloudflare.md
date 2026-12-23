@@ -4,10 +4,11 @@ The Node server still runs with `node server.cjs` from `hevy-skilltree`. It uses
 
 ## 1. Test the build
 
-Use Node 22.13 or newer and a Cloudflare Free account. From PowerShell run
+The pinned Wrangler and Miniflare versions require Node.js 22.19 or newer. Local tests use simulated Hevy responses and a local D1 database. You can run them without signing in to Cloudflare or Hevy. Start in the repository root in PowerShell.
 
 ```powershell
-Set-Location C:\Users\Luis\Documents\GitHub\hevylabs\hevy-skilltree
+Set-Location .\hevy-skilltree
+node --version
 node --test
 Set-Location cloudflare
 npm.cmd ci

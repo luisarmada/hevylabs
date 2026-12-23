@@ -54,9 +54,16 @@ async function customExercise(session,name,action,send,checkedItems){
   const exercise=templates.get(name)
   if(!exercise || historyTemplates.has(name)) return {status:404}
   session.custom??=new Map()
-  if(!checkedItems && session.custom.has(name)) return {status:200,body:{linked:true}}
   const list=checkedItems?{items:checkedItems}:await catalogue(send)
   if(!list.items) return list
+  // A retry may be about to pin notes. Recheck the saved ID before declaring success.
+  if(session.custom.has(name)){
+    const {id}=session.custom.get(name)
+    if(list.items.some(item=>item.is_custom && String(item.id)===String(id) && matchesType(exercise,item.type)))
+      return {status:200,body:{linked:true}}
+    session.custom.delete(name)
+    session.history?.delete(name)
+  }
   const existing=existingMatch(exercise,list.items)
   if(existing.status!==200) return existing
   let id=existing.id

@@ -208,6 +208,7 @@ test('custom exercises require confirmation, avoid duplicates and restore confir
       return Response.json(pins.at(-1))
     }
     if(url.includes('/exercise_history/custom-id?')) return Response.json({exercise_history:[]})
+    if(url.includes('/exercise_history/different-id?')) return Response.json({exercise_history:[]})
     if(options.method==='POST'){
       assert.equal(url,'https://api.hevyapp.com/v1/exercise_templates')
       assert.equal(options.headers.Authorization,'Bearer abc')
@@ -258,11 +259,22 @@ test('custom exercises require confirmation, avoid duplicates and restore confir
   assert.equal((await call(history,next)).status,200)
   assert.equal(catalogue.length,1)
   assert.equal((await call(history,await connect())).status,200)
+  const nextTag=JSON.parse((await call('/api/session',next)).body).tag
+  const daily={qualified:['Pike hold'],targets:Array(8).fill(5)}
+  assert.equal((await call('/api/daily',next,'POST',undefined,nextTag,JSON.stringify(daily))).status,200)
   catalogue[0].type='bodyweight_reps'
   assert.equal((await call(history,await connect())).status,404)
   catalogue[0].type='duration'
   catalogue[0].id='different-id'
   assert.equal((await call(history,await connect())).status,404)
+  pins.length=0
+  assert.equal((await post(path,next)).status,409)
+  assert.equal(pins.length,0)
+  assert.equal((await call(history,next)).status,404)
+  assert.equal((await call(path+'&action=link',next,'POST')).status,200)
+  assert.equal(pins[0].exercise_template_id,'different-id')
+  assert.equal(JSON.parse((await call('/api/session',next)).body).daily,null)
+  assert.equal((await call(history,next)).status,200)
   for(const file of fs.readdirSync(directory)){
     assert.ok(!fs.readFileSync(require('node:path').join(directory,file),'utf8').includes('custom-id'))
   }

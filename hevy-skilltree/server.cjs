@@ -15,7 +15,7 @@ const random=()=>randomBytes(32).toString('hex')
 const minute=60_000
 const sessionSeconds=30*86400
 const digest=value=>createHash('sha256').update(value||'').digest('hex')
-const {changedExercises}=require('./workout-changes.cjs')
+const {changedExercises,dailySummary}=require('./workout-changes.cjs')
 
 function skilltreeServer({id,secret,origin='http://localhost:3000',request=fetch,storageKey=secret,linkDirectory=path.join(__dirname,'.skilltree-links')}={}){
   const base=new URL(origin)
@@ -271,8 +271,7 @@ function skilltreeServer({id,secret,origin='http://localhost:3000',request=fetch
           try{await thumbnails(session)}catch{}
         }
         const connected=!!active && !session.controller.signal.aborted
-        const cached=connected && session.links?.daily()
-        const daily=cached && {checkedAt:cached.checkedAt,qualified:cached.qualified,targets:cached.targets}
+        const daily=connected && dailySummary(session.links?.daily(),session)
         return reply(200,{configured,connected,...(connected?{tag:session.tag,account:session.account,daily:daily||null}:{}),username:connected?session.username:null,historySkills:connected?[...historyTemplates.keys(),...(session.custom?.keys()??[])]:[]})
       }
       if(route==='POST /auth/logout'){

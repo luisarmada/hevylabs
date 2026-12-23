@@ -1,7 +1,7 @@
 import {day,minute,fail} from './storage.mjs'
 import {provider} from './provider.mjs'
 import {historyTemplates,exerciseHistory} from '../history.cjs'
-import {changedExercises} from '../workout-changes.cjs'
+import {changedExercises,dailySummary} from '../workout-changes.cjs'
 import {customExercise,catalogue,templates} from '../custom-exercise.cjs'
 import {restoreLinks} from '../restore-links.cjs'
 import {pinDemo} from '../hevy-demos.cjs'
@@ -29,13 +29,15 @@ async function links(db,user){
   user.custom=new Map()
   for(const [name,id] of Object.entries(data.ids)){
     const exercise=templates.get(name)
-    if(exercise) user.custom.set(name,{id,unit:exercise.exercise_type==='duration'?'s':'reps'})
+    if(exercise && !data.inactive?.includes(name)) user.custom.set(name,{id,unit:exercise.exercise_type==='duration'?'s':'reps'})
   }
   user.links={
     read:()=>new Map(Object.entries(data.ids)),
+    verify:items=>verifyLinks(db,user,data,items),
     routine:()=>data.routine,
     save(name,id){
       data.ids[name]=id
+      if(data.inactive) data.inactive=data.inactive.filter(n=>n!==name)
       return db.write(user,'links',data)
     },
     saveRoutine(value){
@@ -43,6 +45,37 @@ async function links(db,user){
       return db.write(user,'links',data)
     }
   }
+}
+
+// Each Worker request reloads links from D1. Keep incompatible IDs for future
+// checks, but exclude them from history and daily results until verified again.
+async function verifyLinks(db,user,data,items){
+  const saved=user.links.read()
+  user.custom.clear()
+  if(!items || !saved.size) return
+  user.savedLinks=saved
+  restoreLinks(user,items)
+  const inactive=[...saved.keys()].filter(name=>!user.custom.has(name))
+  if(JSON.stringify(inactive)===JSON.stringify(data.inactive??[])) return
+  if(user.owner){
+    // A confirmed write already holds the account lease.
+    data.inactive=inactive
+    return db.write(user,'links',data)
+  }
+  await db.exclusive(user,async()=>{
+    // A routine save or relink could have completed during the catalogue scan.
+    const current=await db.read(user,'links')
+    if(JSON.stringify(current?.ids)!==JSON.stringify(data.ids)) fail(409,'changed')
+    await db.write(user,'links',{...current,inactive})
+  })
+}
+
+async function custom(user,skill,action,send){
+  if(!templates.has(skill)) fail(404,'custom')
+  const library=await catalogue(send)
+  if(!library.items) fail(library.status,'catalogue')
+  await user.links.verify(library.items)
+  return customExercise(user,skill,action,send,library.items)
 }
 
 async function routine(db,user,send,action,data){
@@ -85,15 +118,8 @@ export async function api(req,env,db,user,route,url,request){
   }
   if(route==='GET /api/session'){
     await links(db,user)
-    // A custom exercise may have been deleted or changed outside Skilltree.
-    if(user.custom.size){
-      const library=await catalogue(send)
-      user.savedLinks=user.links.read()
-      user.custom.clear()
-      restoreLinks(user,library.items??[])
-    }
-    const snapshot=await db.read(user,'daily')
-    const daily=snapshot && {checkedAt:snapshot.checkedAt,qualified:snapshot.qualified,targets:snapshot.targets}
+    if(user.links.read().size) await user.links.verify((await catalogue(send)).items)
+    const daily=dailySummary(await db.read(user,'daily'),user)
     return reply({configured:true,connected:true,tag:user.tag,account:user.account,daily,username:user.username,
       historySkills:[...historyTemplates.keys(),...user.custom.keys()]})
   }
@@ -126,7 +152,7 @@ export async function api(req,env,db,user,route,url,request){
   }
   if(route==='GET /api/custom'){
     await links(db,user)
-    const result=await customExercise(user,skill,'preview',send)
+    const result=await custom(user,skill,'preview',send)
     return reply(result.body??{error:'custom'},result.status)
   }
   if(req.method!=='POST') fail(404,'route')
@@ -139,7 +165,7 @@ export async function api(req,env,db,user,route,url,request){
     if(route==='POST /api/custom'){
       const action=url.searchParams.get('action')
       if(!['create','link'].includes(action)) fail(400,'action')
-      const result=await customExercise(user,skill,action,send)
+      const result=await custom(user,skill,action,send)
       if(result.body?.linked){
         try{await pinDemo(send,skill,user.custom.get(skill).id)}
         catch(e){if(e.status===401) throw e
@@ -152,13 +178,12 @@ export async function api(req,env,db,user,route,url,request){
       if(!Number.isSafeInteger(cursor)||cursor<0) fail(400,'cursor')
       const library=await catalogue(send)
       if(!library.items) fail(library.status,'catalogue')
-      const linked={custom:new Map(),savedLinks:user.links.read()}
-      restoreLinks(linked,library.items)
-      const list=[...linked.custom].slice(cursor,cursor+5)
+      await user.links.verify(library.items)
+      const list=[...user.custom].slice(cursor,cursor+5)
       let added=0
       for(const [name,{id}] of list) if(await pinDemo(send,name,id)) added++
       const next=cursor+list.length
-      return reply({added,checked:list.length,next:next<linked.custom.size?next:null})
+      return reply({added,checked:list.length,next:next<user.custom.size?next:null})
     }
     fail(404,'route')
   })
