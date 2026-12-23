@@ -2,5 +2,6 @@
 .env*
 .wrangler/
 wrangler.live.json
+wrangler.test.json
 dist/
 node_modules/
