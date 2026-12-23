@@ -1,11 +1,21 @@
 # HevyLabs handoff | 23 December 2026
 
-Open the luisarmada/hevylabs GitHub repo. The active app is hevy-skilltree. The old checkout was clean on main at 92c2e84 (Build cloudflare backend), matching the locally recorded origin/main. Compare the current checkout before making changes.
+**Skilltree is live for private testing.** Hevy OAuth sign-in worked on the hosted site. The password gate, EU database and automatic deployments are in place. Keep the test site private. Public launch, invitations and posting remain separate decisions.
 
-Read hevy-skilltree/README.md and docs/development.md, testing.md, cloudflare.md, compliance.md and hevy-login.md. Skilltree supports offline calisthenics progress and optional Hevy history and routine updates. Preserve local development alongside hosted operation. Earlier discussions favored Cloudflare Workers + D1 for low cost, with Coolify as a possible fallback. The backend commit postdates earlier planning. Verify deployment, performance, privacy and Hevy approval status before claiming launch readiness. No deployment or posting requested.
+## Pick up here
 
-The old PC also had a separate Documents/ChatGPT/HevyLabs folder. Its loop folder is a separate proposed routine rotation utility, planning only. Skilltree launch/Start here.html and Posts.md contain the launch plan. Check placeholders, rules and test access before publishing. The full original media and capture scripts remain in that folder.
+1. Open [luisarmada/hevylabs](https://github.com/luisarmada/hevylabs) at the repository root. Run `git status -sb` and `git log -5 --oneline`. Check the [latest workflow run](https://github.com/luisarmada/hevylabs/actions/workflows/skilltree-test.yml) before assuming which commit is live.
+2. Read the [private Cloudflare guide](cloudflare-testing.md) for access, deployment scope, verification and recovery. Reuse the existing `skilltree-test` Worker and D1 database. The general [Cloudflare guide](../hevy-skilltree/docs/cloudflare.md) describes a separate manual release path.
+3. Resume testing [Hevy Skilltree](../hevy-skilltree/README.md) in the signed-in browser. Check returning sessions, exercise thumbnails and a real history comparison. Confirm the intended test routine before making changes in Hevy. Review [testing](../hevy-skilltree/docs/testing.md) and [compliance](../hevy-skilltree/docs/compliance.md) before expanding access.
 
-Recreate .env privately if needed. Local .skilltree-links, Wrangler state and browser storage are outside Git. Do not commit secrets or personal data. The prior local Node server was stopped intentionally.
+## Deployment checkpoint
 
-This summary covers the Marketing Plan, Research Hevy Labs competition and localhost conversations. It is not a transcript.
+- [`25085fd`](https://github.com/luisarmada/hevylabs/commit/25085fd675bb497e961ad042fe28deda3a46dbe7) added the private deployment workflow. [`7a76b88`](https://github.com/luisarmada/hevylabs/commit/7a76b88ece09835566873a993a8b0a5e9b718057) fixed a random match in a storage test. The [first successful run](https://github.com/luisarmada/hevylabs/actions/runs/51464418669) preserved the existing Hevy session.
+- The [latest run checked](https://github.com/luisarmada/hevylabs/actions/runs/51465253165) deployed `3d2f0f9`. All 67 app tests, 7 Worker tests, local smoke checks and live password checks passed. No D1 migrations were pending.
+- Git commits and pushes are explicit. Once a push reaches `main` with changes under `hevy-skilltree/**`, GitHub Actions tests and deploys automatically. A change only under `context/` skips deployment. The build excludes other projects and marketing media.
+
+## Keep in mind
+
+- Preserve offline use and the [local Node server](../hevy-skilltree/docs/development.md). Local [Hevy sign-in](../hevy-skilltree/docs/hevy-login.md), browser storage and hosted sessions are separate. Keep credentials, account links, Wrangler state and personal data out of Git and chat.
+- [Launch materials](../hevy-skilltree/marketing/README.md) and [draft posts](Posts.md) still need review. Check the audience, Hevy permissions, rules, privacy and placeholders before publishing. The [Loop concept](loop/product.md) remains a separate proposal.
+- The [migration archive](README.md#restore-the-migration-package) preserves the older planning and media snapshot from `92c2e84`. Use the current checkout for code and deployment instructions. The original capture tooling stayed on the old PC. These notes summarize the Marketing Plan, Hevy Labs competition research, localhost work and private testing.
