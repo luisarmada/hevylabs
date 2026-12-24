@@ -92,6 +92,7 @@ function fixture(manual=[]){
       setTimeout=callback=>callback()
       await syncAchievements(automatic)
     },
+    el,setSyncActivity,cancelHistorySync,
     sameLocalDay,login:setHistorySession,thresholds:()=>autoPrefs,save:saveAuto,
     collect:(name,value,unit)=>rememberBest(name,{best:{value},unit}),
     result:()=>{updateAutoMarks();return autoMarks}
@@ -207,7 +208,58 @@ test('offline inference defaults on, respects exclusions and saves independently
   manual.pop()
   assert.equal(f.result().size,0)
 })
-test('incremental scans retain untouched achievements and manual recheck visits every skill',async()=>{
+test('the badge follows automatic sync, overlapping images and a failed manual resync',async()=>{
+  const f=fixture()
+  f.login(true,['Pull-up'],'sam')
+  const badge=f.el('sync-badge'),label=f.el('sync-label'),status=f.el('auto-status')
+  assert.equal(badge.hidden,true)
+  const pending=Promise.withResolvers()
+  const automatic=f.run(async url=>url==='/api/daily'?Response.json({}):pending.promise,true)
+  assert.equal(badge.hidden,false)
+  assert.equal(label.textContent,'Syncing…')
+  assert.match(status.textContent,/^Syncing Hevy/)
+  f.setSyncActivity('images',true)
+  pending.resolve(Response.json({'All time':{best:null,unit:'reps'}}))
+  await automatic
+  assert.equal(label.textContent,'Resync now')
+  assert.match(status.textContent,/^Last synced today/)
+  assert.equal(badge.hidden,false)
+  f.setSyncActivity('images',false)
+  assert.equal(badge.hidden,true)
+
+  const manual=f.run(async()=>new Response(null,{status:429}),false)
+  assert.equal(badge.hidden,false)
+  assert.equal(label.textContent,'Resyncing…')
+  assert.match(status.textContent,/^Resyncing Hevy/)
+  await manual
+  assert.match(status.textContent,/rate limit/)
+  assert.equal(badge.hidden,true)
+  assert.equal(f.el('auto-refresh').disabled,false)
+})
+
+test('cancelling or signing out clears the badge without interrupting a later sync',async()=>{
+  const f=fixture()
+  f.login(true,['Pull-up'],'sam')
+  const pending=Promise.withResolvers()
+  const old=f.run(()=>pending.promise,true)
+  f.cancelHistorySync()
+  assert.equal(f.el('sync-badge').hidden,true)
+  assert.equal(f.el('auto-refresh').disabled,false)
+  const next=Promise.withResolvers()
+  const newer=f.run(()=>next.promise,false)
+  pending.resolve(Response.json({}))
+  await old
+  assert.equal(f.el('sync-badge').hidden,false)
+  assert.equal(f.el('sync-label').textContent,'Resyncing…')
+  f.setSyncActivity('notes',true)
+  f.login(false,[])
+  assert.equal(f.el('sync-badge').hidden,true)
+  next.resolve(Response.json({}))
+  await newer
+  assert.equal(f.el('sync-badge').hidden,true)
+})
+
+test('incremental scans retain untouched achievements and manual resync visits every skill',async()=>{
   const f=fixture()
   const names=['Pull-up','Push-up','Handstand']
   const previous={checkedAt:Date.now()-86400000,targets:[10,5,3,1,30,15,10,5],qualified:['Pull-up','Push-up']}

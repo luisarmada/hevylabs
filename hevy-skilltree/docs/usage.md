@@ -18,7 +18,7 @@ If a single custom exercise already has the same name and tracking type, select 
 
 In each exercise popup, **Milestone** toggles its star and **Achieved** toggles its completion. Both controls are independent. The supplied stars are editable defaults.
 
-While signed in, **Auto-mark achieved** defaults to on and uses your best verified working set for each exercise. The top-left menu remembers an explicit opt-out for your account. Set reps and seconds separately for each difficulty. Changes apply when you leave the field. The tree checks once per local calendar day when visible. Select **Recheck now** for an extra check. Changing a threshold may also require fresh results. Hevy results can be cached for a minute. No workouts are changed.
+While signed in, **Auto-mark achieved** defaults to on and uses your best verified working set for each exercise. The top-left menu remembers an explicit opt-out for your account. Set reps and seconds separately for each difficulty. Changes apply when you leave the field. The tree syncs once per local calendar day when visible. Select **Resync now** for an extra sync. A **Syncing data…** badge appears below the closed menu while Skilltree syncs your account. Changing a threshold may also require fresh results. Hevy results can be cached for a minute. No workouts are changed.
 
 **Auto-mark easier exercises** defaults on both offline and with Hevy. This browser remembers the offline switch and exclusions separately from each account. It marks earlier skills along each achieved exercise’s paths, including both paths into Muscle-up. Manual and verified achievements both count. The popup labels these earlier marks **Inferred**. Switching it off removes inferred marks immediately.
 
@@ -26,7 +26,7 @@ An **Auto** label identifies an automatic achievement. Uncheck it in the popup o
 
 ## Local data
 
-Manual achievements, milestone stars, theme and auto-mark preferences use browser localStorage. The HTTP-only cookie identifies your session. The encrypted local account file keeps each login for up to 30 days. Daily check results last up to 48 hours. Same-day reloads reuse matching results. On the next day, a recent snapshot and workout events let Skilltree check only changed exercises. Edits, deletions, incomplete event pages and missing snapshots trigger a full scan. **Recheck now** always checks all linked exercises. Raw workouts and sets are not saved locally.
+Manual achievements, milestone stars, theme and auto-mark preferences use browser localStorage. The HTTP-only cookie identifies your session. The encrypted local account file keeps each login for up to 30 days. Daily check results last up to 48 hours. Same-day reloads reuse matching results. On the next day, a recent snapshot and workout events let Skilltree check only changed exercises. Edits, deletions, incomplete event pages and missing snapshots trigger a full scan. **Resync now** always scans all linked exercises. Raw workouts and sets are not saved locally.
 
 **Reset data** appears when signed out or when auto-marking is off. After confirmation it clears this browser’s manual achievements, restores default stars and clears exclusions for the currently signed-in account, if any. It preserves your theme, thresholds, auto-mark preference, sign-in and Hevy records.
 

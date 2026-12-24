@@ -74,22 +74,28 @@ p{color:var(--muted);margin:0}
 .surface{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 5px #18263806,0 4px 18px #1826380a;color:var(--ink);font-size:13px}
 nav{position:fixed;left:16px}
 header{position:fixed;top:16px;left:16px}
-body:has(#connect-hevy:not([hidden])){--login-space:44px}
-#connect-hevy{position:absolute;top:50px;left:0;width:100%;height:36px;padding:0 10px;white-space:nowrap;font-weight:600}
-:is(#connect-hevy,#hevy-action):not([hidden],.secondary){
+body:has(:is(#connect-hevy,#sync-badge):not([hidden])){--login-space:44px}
+#connect-hevy,#sync-badge{position:absolute;top:50px;left:0;width:100%;height:36px;padding:0 10px;white-space:nowrap;font-weight:600}
+:is(#connect-hevy,#hevy-action,#sync-badge):not([hidden],.secondary){
   display:flex;align-items:center;justify-content:center;gap:7px;font-weight:600;
   background:#e1edff;border:1px solid #b9d4fb;color:#1c5099
 }
-[data-theme=dark] :is(#connect-hevy,#hevy-action):not([hidden],.secondary){
+[data-theme=dark] :is(#connect-hevy,#hevy-action,#sync-badge):not([hidden],.secondary){
   background:#203c60;border-color:#375e8a;color:#c0ddff
 }
 :is(#connect-hevy,#hevy-action) img{border-radius:5px}
 :is(#connect-hevy,#hevy-action):hover{filter:brightness(.94)}
 [data-theme=dark] :is(#connect-hevy,#hevy-action):hover{filter:brightness(1.12)}
-header:has(#settings:popover-open) #connect-hevy{display:none}
+#sync-badge{pointer-events:none;user-select:none}
+#sync-badge::before{content:'';width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent}
+@media(prefers-reduced-motion:no-preference){
+  #sync-badge::before,#auto-refresh:disabled svg{animation:hevy-sync 1s linear infinite}
+  @keyframes hevy-sync{to{transform:rotate(1turn)}}
+}
+header:has(#settings:popover-open) :is(#connect-hevy,#sync-badge){display:none}
 @media(max-width:350px){
   #menu{gap:6px;padding:0 8px}
-  #connect-hevy{font-size:12px;padding:0 6px}
+  #connect-hevy,#sync-badge{font-size:12px;padding:0 6px}
 }
 header svg,.tools svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #menu,.search{display:flex;align-items:center;gap:10px;height:42px;padding:0 13px}

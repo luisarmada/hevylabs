@@ -6,7 +6,15 @@ let accountTag
 function accountFetch(url,options={}){
   return fetch(url,{...options,headers:{'X-Skilltree-Session':accountTag}})
 }
+// Account data can arrive in parallel. Keep the badge up until the last task ends.
+const syncActivity=new Set()
+function setSyncActivity(task,busy){
+  if(busy) syncActivity.add(task)
+  else syncActivity.delete(task)
+  el('sync-badge').hidden=!syncActivity.size
+}
 function setHistorySession(connected,skills,account,daily,tag){
+  syncActivity.clear()
   accountTag=tag
   historySkills=connected?new Set(skills):null
   autoSession(account,daily)
@@ -275,18 +283,22 @@ function updateAutoControls(){
   el('reset-confirm').hidden=true
   el('reset-message').textContent=''
 }
-function setRechecking(busy){
+function setHistorySyncing(busy,resync=false){
+  setSyncActivity('history',busy)
   for(const input of el('auto-grid').querySelectorAll('input')) input.disabled=busy
   el('auto-refresh').disabled=busy
-  el('recheck-label').textContent=busy?'Checking…':'Recheck now'
+  el('sync-label').textContent=busy?(resync?'Resyncing…':'Syncing…'):'Resync now'
 }
-function autoSession(account,daily){
+function cancelHistorySync(){
   autoSync?.abort()
   autoSync=null
+  setHistorySyncing(false)
+}
+function autoSession(account,daily){
+  cancelHistorySync()
   lastAttempt=0
   baseline=null
   completeBests=false
-  setRechecking(false)
   autoBests.clear()
   autoKey=historySkills && account?'skilltree:auto:v2:'+account:null
   let prefs
@@ -313,15 +325,15 @@ function autoSession(account,daily){
     if(sameLocalDay(daily.checkedAt)){
       autoPrefs.daily=daily
       lastAttempt=daily.checkedAt
-      showCheckTime(lastAttempt)
+      showSyncTime(lastAttempt)
     }
   }
   updateAutoMarks()
   checkDue()
 }
-function showCheckTime(time){
+function showSyncTime(time){
   const clock=new Date(time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
-  autoStatus('Last checked today · '+clock)
+  autoStatus('Last synced today · '+clock)
 }
 async function syncAchievements(incremental=false){
   if(!autoPrefs.enabled || !autoKey || autoSync || document.hidden) return
@@ -329,7 +341,8 @@ async function syncAchievements(incremental=false){
   autoSync=controller
   const signal=controller.signal
   lastAttempt=Date.now()
-  setRechecking(true)
+  const verb=incremental?'Syncing':'Resyncing'
+  setHistorySyncing(true,!incremental)
   const started=lastAttempt
   let names=[...historySkills].filter(name=>skillLocations.has(name))
   let retained=[]
@@ -337,7 +350,7 @@ async function syncAchievements(incremental=false){
   let completed=0,failed=0,problem=''
   try{
     if(incremental && baseline){
-      autoStatus('Checking for new workouts…')
+      autoStatus('Syncing new workouts…')
       try{
         const response=await accountFetch('/api/daily/changes?checkedAt='+baseline.checkedAt,{signal})
         if(response.status===401) return window.dispatchEvent(new Event('hevy-expired'))
@@ -351,7 +364,7 @@ async function syncAchievements(incremental=false){
     }
     for(const name of names){
       if(signal.aborted) return
-      autoStatus(`Checking Hevy · ${completed} / ${names.length}`)
+      autoStatus(`${verb} Hevy · ${completed} / ${names.length}`)
       try{
         const response=await accountFetch('/api/history?skill='+encodeURIComponent(name),{signal,cache:'no-store'})
         if(signal.aborted) return
@@ -385,13 +398,13 @@ async function syncAchievements(incremental=false){
       for(const n of retained) if(baseline.qualified.includes(n)) qualified.push(n)
       autoPrefs.daily={checkedAt:lastAttempt,started,qualified}
       cacheDaily()
-      showCheckTime(lastAttempt)
-    }else autoStatus(problem || `${failed} checks failed. Retry later.`)
+      showSyncTime(lastAttempt)
+    }else autoStatus(problem || `Couldn’t sync ${failed} ${failed===1?'exercise':'exercises'}. Retry later.`)
     updateAutoMarks()
   }finally{
     if(autoSync===controller){
       autoSync=null
-      setRechecking(false)
+      setHistorySyncing(false)
     }
   }
 }
@@ -434,8 +447,7 @@ function initAuto(){
     saveAuto()
     if(autoPrefs.enabled) syncAchievements()
     else{
-      autoSync?.abort()
-      autoSync=null
+      cancelHistorySync()
       autoBests.clear()
       autoStatus('')
       updateAutoMarks()

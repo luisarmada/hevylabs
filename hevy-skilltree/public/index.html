@@ -99,6 +99,7 @@
 <header>
   <button class="surface" id="menu" popovertarget="settings" aria-label="Hevy Skilltree menu"><img src="skilltree.svg" width="22" height="22" alt="">Hevy Skilltree</button>
   <button class="surface" id="connect-hevy" aria-label="Link Hevy" form="hevy-form" type="submit" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6M10 6l2-2a5.66 5.66 0 0 1 8 8l-2 2M14 18l-2 2a5.66 5.66 0 0 1-8-8l2-2"/></svg>Link Hevy</button>
+  <div id="sync-badge" class="surface" role="status" hidden>Syncing data…</div>
   <div id="settings" class="surface" popover>
     <div id="hevy-account">
       <div id="hevy-status" hidden></div>
@@ -117,10 +118,10 @@
         <div id="hevy-checks" hidden>
           <details id="auto-thresholds">
             <summary>Difficulty thresholds</summary>
-            <p>Best verified Hevy set, all time. Checks once a day.</p>
+            <p>Best verified Hevy set, all time. Syncs once a day.</p>
             <div id="auto-grid"></div>
           </details>
-          <button type="button" id="auto-refresh"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg><span id="recheck-label">Recheck now</span></button>
+          <button type="button" id="auto-refresh"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg><span id="sync-label">Resync now</span></button>
         </div>
         <button type="button" id="restore-auto" hidden>Clear manual exclusions</button>
       </div>

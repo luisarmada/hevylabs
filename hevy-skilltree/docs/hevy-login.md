@@ -31,7 +31,7 @@ Leave the terminal running. Restart with Ctrl+C and the same command after chang
 
 1. Open [localhost](http://localhost:3000) in a browser. Use the same hostname throughout. Opening index.html directly still runs the offline prototype.
 2. Open the top-left menu and select **Link Hevy**. Only enter credentials on Hevy's own site. Grant access. After returning, the menu should show your username. The server reads the exercise catalogue and supplies images only for the [35 audited matches](exercise-images.md). Thumbnail URLs are cached in memory per session for 30 minutes. A dumbbell indicates unavailable artwork. Similar poses can share artwork only.
-3. Look for verified thumbnails and check the last sync time under **Auto-mark achieved**. Select **Recheck now** to run another check before the next day.
+3. Look for verified thumbnails and check the last sync time under **Auto-mark achieved**. Select **Resync now** to refresh all linked exercises before the next day.
 4. Refresh, then sign out. Manual achievements and themes remain local to this browser origin and are shared by accounts using it. They do not migrate from a file URL. Open a verified skill to check your last three sessions. Reopen after a minute to refresh. Automatic checks default to on after sign-in. Turn off Auto-mark achieved to use only manual progress. This setting is hidden when signed out.
 
 ## Troubleshooting and deployment limits

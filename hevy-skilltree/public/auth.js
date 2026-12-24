@@ -34,7 +34,8 @@
       showHevyError('Demo notes · '+reason)
     }
     sync.disabled=true
-    message.textContent='Checking custom exercise notes…'
+    setSyncActivity('notes',true)
+    message.textContent='Syncing custom exercise notes…'
     try{
       let cursor=0,added=0,checked=0
       do{
@@ -64,7 +65,10 @@
         checked+' checked · '+added+' notes added in Hevy.':'No linked custom exercises.'
     }catch{
       if(tag===accountTag) fail('No confirmation received. Check your connection and retry to add missing notes.')
-    }finally{sync.disabled=false}
+    }finally{
+      sync.disabled=false
+      if(tag===accountTag) setSyncActivity('notes',false)
+    }
   }
   const channel=!offline && window.BroadcastChannel?new BroadcastChannel('skilltree-auth'):null
   function endSession(note,erase=false){
@@ -100,6 +104,7 @@
   async function fetchImages(){
     const controller=new AbortController()
     imageRequest=controller
+    setSyncActivity('images',true)
     try{
       const response=await accountFetch('/api/images',{signal:controller.signal})
       if(controller.signal.aborted) return
@@ -119,6 +124,8 @@
       if(!Object.keys(images).length) message.textContent='Hevy returned no matching images.'
     }catch{
       if(!controller.signal.aborted) message.textContent='Images unavailable. Reload to retry.'
+    }finally{
+      if(imageRequest===controller) setSyncActivity('images',false)
     }
   }
   function display({configured,connected,username,historySkills,account,daily,tag},note){
@@ -180,6 +187,7 @@
   async function refresh(){
     if(offline) return display({},'')
     const result=new URLSearchParams(location.search).get('login')
+    if(result==='ok') setSyncActivity('login',true)
     if(result && Object.hasOwn(feedback,result)){
       history.replaceState(null,'',location.pathname)
       if(!menu.matches(':popover-open')) menu.showPopover()
