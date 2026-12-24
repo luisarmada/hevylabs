@@ -1,13 +1,14 @@
 # HevyLabs project context
 
-Start with [HANDOFF.md](HANDOFF.md) for the current project state and [private Cloudflare testing](cloudflare-testing.md) for the hosted site, automatic deployment and recovery. This folder contains working notes and an older migration archive. Changes confined to `context/` skip the Skilltree deployment workflow.
+Start with [HANDOFF.md](HANDOFF.md) for the current project state and the two deployment guides below. This folder contains working notes and an older migration archive. Changes confined to `context/` skip the Skilltree deployment workflow.
 
 ## Continue on another PC
 
-Clone [luisarmada/hevylabs](https://github.com/luisarmada/hevylabs) and open its root in Codex. Ask Codex to read the handoff, check the current branch and working tree, and compare the [last successful deployment](https://github.com/luisarmada/hevylabs/actions/workflows/skilltree-test.yml) with the code. Use the existing Worker and EU D1 database. The archive is optional for development.
+Clone [luisarmada/hevylabs](https://github.com/luisarmada/hevylabs) and open its root in Codex. Ask Codex to read the handoff, check the current branch and working tree, and compare the [private workflow runs](https://github.com/luisarmada/hevylabs/actions/workflows/skilltree-test.yml) and active public Worker version with the code. Each Worker has its own EU D1 database. The archive is optional for development.
 
 - **Skilltree** — [Overview](../hevy-skilltree/README.md), [development](../hevy-skilltree/docs/development.md), [testing](../hevy-skilltree/docs/testing.md) and [local Hevy login](../hevy-skilltree/docs/hevy-login.md).
-- **Private testing** — [Operations guide](cloudflare-testing.md) and [GitHub Actions workflow](../.github/workflows/skilltree-test.yml). The [general Cloudflare guide](../hevy-skilltree/docs/cloudflare.md) covers a separate manual deployment.
+- **Public site** — [Open Skilltree](https://skilltree.luisarmada.workers.dev/) or follow the [manual release guide](cloudflare-public.md). No password is required. Hevy linking is disabled.
+- **Private testing** — [Tester access and operations](cloudflare-testing.md) and [automatic GitHub Actions deployment](../.github/workflows/skilltree-test.yml). Hevy linking is enabled.
 - **Launch planning** — [Compliance](../hevy-skilltree/docs/compliance.md), [current media and launch plan](../hevy-skilltree/marketing/README.md) and [draft copy](Posts.md).
 - **Loop** — [Product brief](loop/product.md) and [implementation plan](loop/implementation-plan.md) for a separate proposed utility.
 

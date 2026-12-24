@@ -1,6 +1,6 @@
 # Private Cloudflare testing
 
-Use this guide for the existing `skilltree-test` deployment. Start with the [handoff](HANDOFF.md) for the last verified run. The [workflow](../.github/workflows/skilltree-test.yml) defines what runs on GitHub.
+Use this guide for the existing `skilltree-test` deployment. Start with the [handoff](HANDOFF.md) for the last verified run. For the password-free site, use [public releases](cloudflare-public.md). The [workflow](../.github/workflows/skilltree-test.yml) defines what runs on GitHub.
 
 ## Open the site
 
@@ -9,6 +9,13 @@ On the original Windows PC, open `%LOCALAPPDATA%\HevyLabs\skilltree-test\Open Sk
 On another PC, get the site address from the existing Worker’s `HEVY_ORIGIN` and obtain access privately from the owner. The Windows helper and credentials stay outside the repository and migration archive. Keep the address, credentials, OAuth codes, cookies and account data out of public logs and commits.
 
 The browser password prompt and Hevy OAuth are separate. After passing the prompt, open Skilltree and use **Link Hevy** if needed. The existing Hevy app uses the exact HTTPS origin followed by `/oauth/callback`. Preserve its registration and the localhost development setup. Browser progress is specific to each origin.
+
+## Invite a tester
+
+- Check the [Hevy Developer Portal](https://developers.hevy.com/apps) for existing connections and the current allowance. [Hevy Labs](https://www.hevyapp.com/labs/rules/) allows up to ten accounts initially. Count existing connections, including the owner's account. Invite a few people at a time and keep a waitlist. Check availability again before reusing a slot.
+- Share the [Discord draft and sample screenshots](Posts.md) in an appropriate channel. Send the private URL and site username individually to confirmed testers. The site username is `tester`. Share only the test-site password via a private channel, preferably an expiring secure link. Use the local helper above to copy it. The password is shared across testers. Rotate it after testing and keep the local helper in sync.
+- Each tester signs in to their own Hevy account through **Link Hevy**. Never request their login, tokens or workout screenshots. The site password grants access to the test page only. Do not send anyone the launcher, local key files, OAuth credentials or an authenticated browser session.
+- Ask for one familiar exercise comparison and one **Resync now**. No routine or exercise writes are needed. Testers can use **Manage data → Disconnect & delete** and revoke the integration separately in Hevy.
 
 ## What is configured
 

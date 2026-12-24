@@ -1,18 +1,23 @@
-# HevyLabs handoff | 23 December 2026
+# HevyLabs handoff | 24 December 2026
 
-**Skilltree is live for private testing.** Hevy OAuth sign-in worked on the hosted site. The password gate, EU database and automatic deployments are in place. Keep the test site private. Public launch, invitations and posting remain separate decisions.
+[**Public Skilltree**](https://skilltree.luisarmada.workers.dev/) opens without a password. Visitors can explore the tree, track progress and build routines locally. **Hevy sign-in is disabled on the public site.** The separate private site supports real Hevy accounts behind a password.
 
 ## Pick up here
 
-1. Open [luisarmada/hevylabs](https://github.com/luisarmada/hevylabs) at the repository root. Run `git status -sb` and `git log -5 --oneline`. Check the [latest workflow run](https://github.com/luisarmada/hevylabs/actions/workflows/skilltree-test.yml) before assuming which commit is live.
-2. Read the [private Cloudflare guide](cloudflare-testing.md) for access, deployment scope, verification and recovery. Reuse the existing `skilltree-test` Worker and D1 database. The general [Cloudflare guide](../hevy-skilltree/docs/cloudflare.md) describes a separate manual release path.
-3. Resume testing [Hevy Skilltree](../hevy-skilltree/README.md) in the signed-in browser. Check returning sessions, exercise thumbnails and a real history comparison. Confirm the intended test routine before making changes in Hevy. Review [testing](../hevy-skilltree/docs/testing.md) and [compliance](../hevy-skilltree/docs/compliance.md) before expanding access.
+1. Open [luisarmada/hevylabs](https://github.com/luisarmada/hevylabs) at the repository root. Run `git status -sb` and `git log -5 --oneline`. A Git commit or a push by itself does not identify the active public version.
+2. Read [public releases](cloudflare-public.md) and [private testing](cloudflare-testing.md). Reuse the two existing Workers and their separate EU D1 databases. Keep public Hevy linking disabled pending approval.
+3. The next step is a small round of [Discord testing](Posts.md) on the private site. Use the [tester access notes](cloudflare-testing.md#invite-a-tester). Confirm remaining capacity before invitations. Review [testing](../hevy-skilltree/docs/testing.md) and [compliance](../hevy-skilltree/docs/compliance.md) before wider access. The Discord post and request about the proposed custom domain are drafts.
 
 ## Deployment checkpoint
 
-- [`25085fd`](https://github.com/luisarmada/hevylabs/commit/25085fd675bb497e961ad042fe28deda3a46dbe7) added the private deployment workflow. [`7a76b88`](https://github.com/luisarmada/hevylabs/commit/7a76b88ece09835566873a993a8b0a5e9b718057) fixed a random match in a storage test. The [first successful run](https://github.com/luisarmada/hevylabs/actions/runs/51464418669) preserved the existing Hevy session.
-- The [latest run checked](https://github.com/luisarmada/hevylabs/actions/runs/51465253165) deployed `3d2f0f9`. All 67 app tests, 7 Worker tests, local smoke checks and live password checks passed. No D1 migrations were pending.
-- Git commits and pushes are explicit. Once a push reaches `main` with changes under `hevy-skilltree/**`, GitHub Actions tests and deploys automatically. A change only under `context/` skips deployment. The build excludes other projects and marketing media.
+Both sites were verified with [`0838991`](https://github.com/luisarmada/hevylabs/commit/08389910de933e4e9d96336f4e4f87298a0ab5cb). The sync update passed 69 app tests, 7 Worker tests and smoke checks. The menu now shows **Syncing…**, **Resync now**, **Resyncing…** and the last sync time. The non-interactive **Syncing data…** badge shows below the closed menu during account sync. It was checked with a simulated login on desktop and mobile. Real account feedback is still useful.
+
+| Site | Last verified release | How it updates |
+| --- | --- | --- |
+| Public | `skilltree` version `2ba529a1-176c-44cb-8dfd-10110fe98cd7` | [Manual Wrangler release](cloudflare-public.md) from a tested checkout |
+| Private | `skilltree-test` version `6962887a-621f-46a0-921c-7567e6de8992` | [GitHub Actions run 51471280655](https://github.com/luisarmada/hevylabs/actions/runs/51471280655) |
+
+A push to `main` that touches `hevy-skilltree/**` triggers the private workflow. Only Skilltree build inputs and tests are checked out. Context-only pushes deploy neither site. Check the [latest run](https://github.com/luisarmada/hevylabs/actions/workflows/skilltree-test.yml) and Cloudflare’s active versions for newer releases.
 
 ## Keep in mind
 

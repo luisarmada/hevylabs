@@ -1,16 +1,24 @@
 # Hevy Skilltree launch copy
 
-Open **Start here.html** for the posting schedule, media previews, rules, deadlines and website link replacement. Only the first draft is for the testing phase. Check all placeholder text before posting.
+Use the [marketing plan](../hevy-skilltree/marketing/launch.html) for the schedule and launch media. The tester invitation below is separate from the launch drafts. Review the channel rules and placeholders before posting.
 
-## Before launch · [Hevy Labs Discord](https://discord.gg/AresedXFSe)
+## Private tester invitation · [Hevy Labs Discord](https://www.hevyapp.com/labs/)
 
-Look for the project showcase or feedback channel in the server rules. I couldn’t verify channel names. Attach the two screenshots. Save the video for launch. Send the test URL privately only to volunteers within your allowance.
+Attach the [dark skill tree](../hevy-skilltree/marketing/submission/dark/15-Dark-tree.png) first and the [pull-up history](../hevy-skilltree/marketing/submission/light/08-Exercise-history.png) second. Both show sample data. Keep the private link and access details out of the post.
 
-> Hey, I’m Luis. I’ve been working on a calisthenics skill tree for Hevy Labs.
-> 
-> I’m trying to work out how much guidance to give people on the way to a muscle-up. At the moment you can see your best sets next to the suggested targets for pull-ups, chest-to-bar pull-ups and straight bar dips.
-> 
-> If anyone here logs calisthenics in Hevy, would you be up for trying it and telling me if those comparisons make sense? The numbers in the screenshots are examples.
+> anyone here log calisthenics on Hevy? I built a little skill tree that fills in from your workouts 🌳
+>
+> got a few test spots while I wait for Hevy to lift the cap. DM me if you fancy trying it out
+
+### Follow-up DM
+
+Send the [access details](cloudflare-testing.md#invite-a-tester) privately after checking available spots.
+
+> Open the private link in your usual browser. Use the test login I sent, then tap **Link Hevy** and sign in on Hevy with your own account if you’re happy with the permissions.
+>
+> Once **Syncing data…** disappears, open an exercise you’ve logged and check the best set and whether it’s marked achieved. Try **Resync now** once from the menu. No need to save anything to Hevy.
+>
+> Did the numbers and progress look right? Anything confusing or stuck? A quick reply with your device and browser is plenty.
 
 ## Launch day · [r/Hevy](https://www.reddit.com/r/Hevy/)
 
