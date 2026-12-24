@@ -1,5 +1,22 @@
 # Hevy Skilltree marketing
 
+## Skill trees without controls or grid
+
+[![Full skill tree with sample progress](graphics/light/tree-full-light.png)](graphics/light/tree-full-light.png)
+
+| Format | Pixels | PNG files |
+| --- | --- | --- |
+| Full tree | 5360 × 4800 | [Light](graphics/light/tree-full-light.png) · [Dark](graphics/dark/tree-full-dark.png) |
+| Simplified tree | 4000 × 4000 | [Light](graphics/light/tree-simple-light.png) · [Dark](graphics/dark/tree-simple-dark.png) |
+| Widescreen | 3840 × 2160 | [Light](graphics/light/tree-wide-light.png) · [Dark](graphics/dark/tree-wide-dark.png) |
+| Story | 1800 × 3200 | [Light](graphics/light/tree-story-light.png) · [Dark](graphics/dark/tree-story-dark.png) |
+| Square | 3240 × 3240 | [Light](graphics/light/tree-square-light.png) · [Dark](graphics/dark/tree-square-dark.png) |
+| Transparent background | 5360 × 4800 | [Light](graphics/light/tree-transparent-light.png) · [Dark](graphics/dark/tree-transparent-dark.png) |
+
+Use the transparent files over a matching light or dark background.
+
+## Videos
+
 Start with the **[14-second Skilltree reel](videos/14s-skilltree.mp4)** for TikTok, Reels and Shorts. The longer demos also show exercise history and routine building. The screenshots and videos use sample progress and history, with exercise thumbnails from Hevy.
 
 | Format | Video | Cover |
@@ -14,7 +31,7 @@ Browse the [light graphics](graphics/light/) and [dark graphics](graphics/dark/)
 
 Read the [post drafts](posts.md) or open [launch.html](launch.html) locally with this folder intact. Enter the site URL once to replace the website placeholder in the drafts.
 
-Earlier vertical cuts include a [caption-free tree loop](videos/14s-tree-loop.mp4) with a [muscle-up cover](graphics/light/Muscle-up-cover.png) and a [profile-link trailer](videos/14s-profile.mp4).
+Also available are the [muscle-up cover](graphics/light/Muscle-up-cover.png) and the [profile-link trailer](videos/14s-profile.mp4).
 
 ## Submission screenshots
 
